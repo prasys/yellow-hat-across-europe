@@ -90,8 +90,8 @@ jobs:
       - name: Its kit builds and starts an engine
         shell: pwsh
         run: |
-          Expand-Archive -Path Yellow_Hat_Across_Europe-windows-x86_64.zip -DestinationPath app
-          $kit = "app\Yellow Hat Across Europe\kit"
+          Expand-Archive -Path The_Little_Girl_in_the_Yellow_Hat-windows-x86_64.zip -DestinationPath app
+          $kit = "app\The Little Girl in the Yellow Hat\kit"
           & "$kit\python\python.exe" -I -B "$kit\madeline_kit.py" selftest "$env:RUNNER_TEMP\engine"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -110,7 +110,7 @@ jobs:
         run: scripts/package/macos.sh dist
       - name: Its kit builds and starts an engine
         run: |
-          kit="build/mac-release/The Little Girl in the Yellow Hat Across Europe.app/Contents/Resources/kit"
+          kit="build/mac-release/The Little Girl in the Yellow Hat.app/Contents/Resources/kit"
           "$kit/python/bin/python3" -I -B "$kit/madeline_kit.py" selftest "$RUNNER_TEMP/engine"
       - uses: actions/upload-artifact@v4
         with:
@@ -134,10 +134,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'EOF'
-          Point the app at your own disc image of Madeline: European Adventures (the .iso, or the .zip it came in). It unpacks it, translates the game's program to native code on your computer (a minute or two, once), and plays. Nothing of the game is in these files.
+          The Little Girl in the Yellow Hat plays Madeline: European Adventures (1996) and Madeline and the Magnificent Puppet Show (1995). Point the app at your own disc image of either game (the .iso, or the .zip it came in). It unpacks it, translates the game's program to native code on your computer (a minute or two, once), and plays. Nothing of either game is in these files.
 
           - **Linux** (x86-64 or aarch64, glibc 2.39 or newer: Ubuntu 24.04, Fedora 40 and later): the `.AppImage`. Make it executable and open it.
-          - **Windows 10/11** (x64): unzip, open `Yellow Hat Across Europe.exe`. Windows may say the publisher is unknown: More info, Run anyway.
+          - **Windows 10/11** (x64): unzip, open `The Little Girl in the Yellow Hat.exe`. Windows may say the publisher is unknown: More info, Run anyway.
           - **macOS 13+** (Apple silicon): open the `.dmg`, drag the app to Applications. The app is not signed by Apple: the first time, System Settings, Privacy & Security, Open Anyway.
           EOF
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" --notes-file notes.md

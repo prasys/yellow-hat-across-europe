@@ -2,30 +2,29 @@
  * osk.c - a keyboard on the screen, for a player who has none: a gamepad or a
  * touch screen (pad.c says which the player is using).
  *
- * The game wants typing in three places (docs/NOTES.md, "Keys"): the sign-in
- * book (screen 39), the Word Game (34) and screen 14. In the book there is
- * nothing to press but real keys, so the keyboard opens there by itself. The
- * Word Game draws a keyboard of its own, so nothing is shown unless asked for
- * (Y on the pad). Screen 14 has not been seen: it gets a small tab to open
- * the keyboard with.
+ * Where the game wants typing is the game's to say (madeline_ops->
+ * osk_mode_query; for European Adventures, src/games/euro/euro.c): where
+ * there is nothing to press but real keys (its sign-in book) the keyboard
+ * opens by itself (OSK_AUTO); where the game draws a keyboard of its own
+ * (its Word Game) nothing is shown unless asked for (OSK_ON_REQUEST, Y on
+ * the pad); elsewhere a small tab opens it (OSK_TAB).
  *
- * It is drawn by the host over the finished picture (gfx.c asks for it
+ * It is drawn by the host over the finished picture (display.c asks for it
  * whenever it has redrawn part of the screen), with letters from the small
  * font below: nothing of it is the game's. A press on it is taken out of the
- * game's messages (madeline_osk_message, from the PeekMessageA shim) and
+ * game's messages (madeline_osk_message, from the runtime's message shim) and
  * becomes the key, pressed as a real one would be.
  */
 #include <string.h>
-#include "win32hle.h"
-#include "madeline.h"
+#include "core.h"
 
-#define WM_MOUSEMOVE     0x0200u
-#define WM_LBUTTONDOWN   0x0201u
-#define WM_LBUTTONUP     0x0202u
-#define WM_LBUTTONDBLCLK 0x0203u
+#define WM_MOUSEMOVE     MADELINE_WM_MOUSEMOVE
+#define WM_LBUTTONDOWN   MADELINE_WM_LBUTTONDOWN
+#define WM_LBUTTONUP     MADELINE_WM_LBUTTONUP
+#define WM_LBUTTONDBLCLK MADELINE_WM_LBUTTONDBLCLK
 
-#define SCR_W   640
-#define SCR_H   480
+#define SCR_W   MADELINE_SCR_W
+#define SCR_H   MADELINE_SCR_H
 #define COLS    11
 #define ROWS    4
 #define KEY_W   56                           /* a key's cell; the key is drawn 2 inside it */
@@ -90,7 +89,7 @@ static const char *const k_flip[]  = { "...#...", "..###..", ".#.#.#.", "...#...
 static const char *const k_space[] = { "#.........#", "#.........#", "###########", NULL };
 static const char *const k_board[] = { "###########", "#.........#", "#.#.#.#.#.#", "#.........#", "#..#####..#", "#.........#", "###########", NULL };
 
-/* ---- drawing, into the rectangle gfx.c is redrawing ---- */
+/* ---- drawing, into the rectangle display.c is redrawing ---- */
 static uint32_t *g_px;
 static int g_cx0, g_cy0, g_cx1, g_cy1;
 static void fill(int x0, int y0, int x1, int y1, uint32_t c, int alpha) {   /* alpha: 0..256 of c over what is there */
@@ -190,10 +189,10 @@ void madeline_osk_paint(uint32_t *px, int x0, int y0, int x1, int y1) {
 static void redraw(const look_t *was) {
     int x0, y0, x1, y1;
     region(was, &x0, &y0, &x1, &y1);
-    if (x1 > x0) madeline_gfx_redraw(x0, y0, x1, y1);
+    if (x1 > x0) madeline_display_redraw(x0, y0, x1, y1);
     if (was->mode == g_look.mode && was->high == g_look.high) return;
     region(&g_look, &x0, &y0, &x1, &y1);
-    if (x1 > x0) madeline_gfx_redraw(x0, y0, x1, y1);
+    if (x1 > x0) madeline_display_redraw(x0, y0, x1, y1);
 }
 
 static void build(void) {
@@ -213,9 +212,9 @@ static void press(int i) {
     case K_HIDE:  g_user = 0; break;
     case K_FLIP:  g_high = !g_high; break;
     case K_SHIFT: g_shift = !g_shift; break;
-    case '.':     madeline_type(0xBE, 0); break;                   /* VK_OEM_PERIOD */
+    case '.':     madeline_ops->type_key(0xBE, 0); break;                   /* VK_OEM_PERIOD */
     default:                                             /* a letter is small unless Shift was pressed first, as on real keys */
-        madeline_type(k->what, g_shift && k->what >= 'A' && k->what <= 'Z');
+        madeline_ops->type_key(k->what, g_shift && k->what >= 'A' && k->what <= 'Z');
         if (k->what >= 'A' && k->what <= 'Z') g_shift = 0;
         break;
     }
@@ -244,7 +243,7 @@ int madeline_osk_message(uint32_t msg, int x, int y) {
 int madeline_osk_step(int dx, int dy) {
     if (g_look.mode != M_OPEN) return 0;
     int px, py, x, y, w, h;
-    hle_input_position(&px, &py);
+    madeline_ops->input_position(&px, &py);
     int from = key_at(px, py), to = from;
     if (from < 0) to = 11;                               /* not on it yet: start at Q */
     else {
@@ -259,30 +258,30 @@ int madeline_osk_step(int dx, int dy) {
     key_rect(&g_keys[to], g_look.high, &x, &y, &w, &h);
     /* up and down keep the column the pointer is in, across the wide key */
     int tx = dy && from >= 0 && px >= x && px < x + w ? px : x + w / 2;
-    hle_input_mouse(WM_MOUSEMOVE, tx, y + h / 2);
+    madeline_ops->input_mouse(WM_MOUSEMOVE, tx, y + h / 2);
     return 1;
 }
 
 /* Called while the game idles: is the keyboard wanted now, and does it look as drawn? */
 void madeline_osk_tick(uint32_t now) {
     if (!g_nkeys) build();
-    uint32_t screen = MEM32(G_SCREEN) & 0xFFFFu;
+    uint32_t screen = madeline_ops->screen_id();
     if (screen != g_screen) g_screen = screen, g_user = -1, g_shift = 0, g_high = 0, g_ready_since = 0;
-    int text = screen == SCREEN_SIGN_IN || screen == SCREEN_WORD_GAME || screen == SCREEN_14;
-    int ready = madeline_input_device != DEV_DESK && text
-                && MEM32(G_INPUT_ENABLED) && !MEM32(G_MOVIE_PLAYING) && hle_cursor_shown();
+    madeline_osk_mode_t mode = madeline_ops->osk_mode_query();
+    int ready = madeline_input_device != DEV_DESK && mode != OSK_NONE
+                && madeline_ops->input_ready() && madeline_ops->cursor_shown();
     if (!ready) g_ready_since = 0;
     else if (!g_ready_since) g_ready_since = now ? now : 1;
     look_t want = { M_NONE, g_high, g_shift, -1, -1 };
     if (ready && now - g_ready_since >= 400) {           /* the screen is up and waiting, not passing through */
-        if (g_user == 1 || (g_user < 0 && screen == SCREEN_SIGN_IN)) want.mode = M_OPEN;
-        else if (screen != SCREEN_WORD_GAME) want.mode = M_TAB;          /* it has keys of its own to press */
+        if (g_user == 1 || (g_user < 0 && mode == OSK_AUTO)) want.mode = M_OPEN;
+        else if (mode != OSK_ON_REQUEST) want.mode = M_TAB;              /* it has keys of its own to press */
     }
     if (g_flash >= 0 && now >= g_flash_until) g_flash = -1;
     look_t was = g_look;
     g_look.mode = want.mode, g_look.high = want.high;    /* key_at measures the keyboard as it will be drawn */
     int px, py;
-    hle_input_position(&px, &py);
+    madeline_ops->input_position(&px, &py);
     if (want.mode == M_OPEN) want.hover = key_at(px, py), want.flash = g_flash;
     else if (want.mode == M_TAB) want.hover = px >= TAB_X && px < TAB_X + TAB_W && py >= TAB_Y && py < TAB_Y + TAB_H ? 0 : -1;
     g_look = want;

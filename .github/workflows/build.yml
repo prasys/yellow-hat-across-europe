@@ -52,6 +52,8 @@ jobs:
         run: make -j4 STUB=1
       - name: It starts
         run: scripts/smoke.sh build/stub/madeline
+      - name: Win16 engine, with an empty lift
+        run: make -j4 GAME=mate STUB=1 && scripts/smoke.sh build/stub-mate/madeline-mate
       - name: Lint (host C, Swift launcher)
         run: make lint
       - name: Tests
@@ -84,6 +86,8 @@ jobs:
         run: make -j4 STUB=1
       - name: It starts
         run: scripts/smoke.sh build/stub/madeline.exe
+      - name: Win16 engine, with an empty lift
+        run: make -j4 GAME=mate STUB=1 && scripts/smoke.sh build/stub-mate/madeline-mate.exe
       - name: Lint (host C, Win32 launcher)
         run: make lint
       - name: Tests
@@ -94,7 +98,7 @@ jobs:
         run: make STUB=1 app
 
   # Linux: x86-64 and arm64. FluidSynth is installed so the MIDI player in
-  # src/midi.c is compiled; the second build checks the program without it.
+  # src/core/midi.c is compiled; the second build checks the program without it.
   linux:
     strategy:
       matrix:
@@ -110,9 +114,11 @@ jobs:
         run: make -j4 STUB=1
       - name: It starts
         run: scripts/smoke.sh build/stub/madeline
+      - name: Win16 engine, with an empty lift
+        run: make -j4 GAME=mate STUB=1 && scripts/smoke.sh build/stub-mate/madeline-mate
       - name: Tests
         run: make test
       - name: Launcher and app folder
         run: make STUB=1 app
       - name: Engine, without FluidSynth
-        run: make clean && make -j4 STUB=1 FLUIDSYNTH=0 && scripts/smoke.sh build/stub/madeline
+        run: make clean && make -j4 STUB=1 FLUIDSYNTH=0 && scripts/smoke.sh build/stub/madeline && make -j4 GAME=mate STUB=1 FLUIDSYNTH=0 && scripts/smoke.sh build/stub-mate/madeline-mate

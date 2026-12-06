@@ -6,7 +6,9 @@
  * found it (pkg-config fluidsynth), and a SoundFont. Without either the
  * music is silent and the game goes on.
  */
-#include "madeline.h"
+#include <stdio.h>
+#include <string.h>
+#include "core.h"
 
 #ifdef __APPLE__
 #include <AudioToolbox/AudioToolbox.h>
@@ -57,7 +59,7 @@ int madeline_midi_finished(void) {
 }
 #elif defined(HAVE_FLUIDSYNTH)
 /* Linux (and other systems with FluidSynth): a FluidSynth player renders into
- * one of win32hle's mixer streams, beside the game's waveOut sound, so the
+ * one of the mixer's streams (mixer.c), beside the game's waveOut sound, so the
  * music goes wherever SDL's audio goes (PipeWire, PulseAudio, ALSA) and
  * FluidSynth's own audio drivers, which probe JACK and OSS noisily, are never
  * started. A small thread keeps the stream topped up: the game's main loop
@@ -109,9 +111,9 @@ static void *render(void *arg) {
     static int16_t pcm[MIDI_CHUNK * 2];
     for (;;) {
         pthread_mutex_lock(&g_lock);
-        for (int queued = hle_audio_stream_queued(g_stream); queued < MIDI_AHEAD; queued += MIDI_CHUNK) {
+        for (int queued = madeline_mixer_queued(g_stream); queued < MIDI_AHEAD; queued += MIDI_CHUNK) {
             fluid_synth_write_s16(g_synth, MIDI_CHUNK, pcm, 0, 2, pcm, 1, 2);
-            hle_audio_stream_push(g_stream, pcm, MIDI_CHUNK);
+            madeline_mixer_push(g_stream, pcm, MIDI_CHUNK);
         }
         pthread_mutex_unlock(&g_lock);
         usleep(10000);
@@ -153,7 +155,7 @@ static int synth_up(void) {
         g_synth = NULL;
         return 0;
     }
-    g_stream = hle_audio_stream_open(MIDI_RATE, 2);
+    g_stream = madeline_mixer_open(MIDI_RATE, 2);
     if (g_stream < 0 || pthread_create(&t, NULL, render, NULL) != 0) {
         delete_fluid_synth(g_synth);
         g_synth = NULL;

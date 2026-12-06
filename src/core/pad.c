@@ -17,7 +17,7 @@
  *
  * The presenter's pump takes every SDL event and drops the ones it has no
  * use for, a controller's among them, so the pad is read as state
- * (hle_screen_poll_hook) and looked for once a second rather than waited for.
+ * (the presenter's hle_screen_poll_hook) and looked for once a second rather than waited for.
  * A touch screen needs nothing here to work - SDL makes a finger a mouse -
  * but the pump drops the finger events that tell the two apart: an event
  * watch sees them first.
@@ -30,12 +30,11 @@
 #include <string.h>
 #include <math.h>
 #include <SDL2/SDL.h>
-#include "win32hle.h"
-#include "madeline.h"
+#include "core.h"
 
-#define WM_MOUSEMOVE   0x0200u
-#define WM_LBUTTONDOWN 0x0201u
-#define WM_LBUTTONUP   0x0202u
+#define WM_MOUSEMOVE   MADELINE_WM_MOUSEMOVE
+#define WM_LBUTTONDOWN MADELINE_WM_LBUTTONDOWN
+#define WM_LBUTTONUP   MADELINE_WM_LBUTTONUP
 
 enum { P_A, P_B, P_X, P_Y, P_START, P_BACK, P_UP, P_DOWN, P_LEFT, P_RIGHT, P_N };
 static const char *const k_names[P_N] = { "a", "b", "x", "y", "start", "back", "up", "down", "left", "right" };
@@ -136,7 +135,7 @@ static void stick(float x, float y, float slow, float fast, float *vx, float *vy
     float v = slow + (fast - slow) * f * f;
     *vx += x / m * v, *vy += y / m * v;
 }
-static void tap(uint32_t vk, uint32_t scan) { hle_input_key(1, vk, scan); hle_input_key(0, vk, scan); }
+static void tap(uint32_t vk, uint32_t scan) { madeline_ops->input_key(1, vk, scan); madeline_ops->input_key(0, vk, scan); }
 
 void madeline_pad_tick(uint32_t now) {
     static uint32_t last, was, cross_since, stepped;
@@ -171,7 +170,7 @@ void madeline_pad_tick(uint32_t now) {
 
     if (held || vx != 0 || vy != 0) madeline_input_device = DEV_PAD;
     int x, y;
-    hle_input_position(&x, &y);
+    madeline_ops->input_position(&x, &y);
     if (vx != 0 || vy != 0) {
         if (x != at_x || y != at_y) fx = (float)x, fy = (float)y;        /* something else moved it: carry on from there */
         if (dt > 250) dt = 250;                                           /* a long wait is not a long push */
@@ -180,11 +179,11 @@ void madeline_pad_tick(uint32_t now) {
         if (fy < 0) fy = 0;
         if (fx > 639) fx = 639;
         if (fy > 479) fy = 479;
-        if ((int)fx != x || (int)fy != y) hle_input_mouse(WM_MOUSEMOVE, x = (int)fx, y = (int)fy);
+        if ((int)fx != x || (int)fy != y) madeline_ops->input_mouse(WM_MOUSEMOVE, x = (int)fx, y = (int)fy);
         at_x = x, at_y = y;
     }
-    if (down & 1u << P_A) hle_input_mouse(WM_LBUTTONDOWN, x, y);
-    if (up & 1u << P_A) hle_input_mouse(WM_LBUTTONUP, x, y);
+    if (down & 1u << P_A) madeline_ops->input_mouse(WM_LBUTTONDOWN, x, y);
+    if (up & 1u << P_A) madeline_ops->input_mouse(WM_LBUTTONUP, x, y);
     if (down & 1u << P_B) { if (madeline_osk_open()) tap(0x08, 0x0E); else tap(0x1B, 0x01); }
     if (down & 1u << P_START) tap(0x0D, 0x1C);
     if (down & 1u << P_Y) madeline_osk_toggle();

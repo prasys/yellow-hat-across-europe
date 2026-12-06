@@ -1,12 +1,15 @@
 <p align="center"><img src="docs/icon.png" width="160" alt="A yellow boater on a blue sky"></p>
 
-# The Little Girl in the Yellow Hat Across Europe
+# The Little Girl in the Yellow Hat
 
-**Madeline: European Adventures** (Creative Wonders, 1996), running as a native
-app on modern computers. No emulators, no messing around with a lot of settings.
+**Madeline: European Adventures** (Creative Wonders, 1996) and **Madeline and
+the Magnificent Puppet Show** (1995), running as native apps on modern
+computers, from your own discs. No emulators, no messing around with a lot of
+settings.
 
 **[Download the latest release](https://github.com/prasys/yellow-hat-across-europe/releases/latest)**
-for Windows, macOS or Linux, then point it at your own copy of the game.
+for Windows, macOS or Linux. Its Master Launcher lists both games: choose one,
+point it at your own copy of that game's disc, and play.
 
 ## Why I made this
 
@@ -15,11 +18,13 @@ different cultures, and a lot more. So I thought, why don't we preserve it, so
 people can share it with their whanau (family) and their kids, running on
 modern hardware.
 
-The game's own program (`MADEURO.EXE`, a 148 KB Win32s/WinG executable) is
-statically recompiled to C with [pcrecomp](https://github.com/sp00nznet/pcrecomp)
-and linked against a small host that plays the part of Windows 95: a 640x480
-256-colour screen, WinG, waveOut sound and MIDI music. You can download a
-ready-made build, or make that build yourself from your own disc.
+Each game's own program is statically recompiled to C with
+[pcrecomp](https://github.com/sp00nznet/pcrecomp) and linked against a small
+host that stands in for its Windows: `MADEURO.EXE` (a 148 KB Win32s/WinG
+executable) on a Windows 95-shaped Win32 host, and `MATE.EXE` (a 185 KB Win16
+program) on this project's own Win16 runtime. Both share one 640x480
+256-colour screen, sound and settings. You can download a ready-made build, or
+make that build yourself from your own discs.
 
 ## Features
 
@@ -58,10 +63,21 @@ and Picture modes below have the detail.
 - With a controller or a touch screen, a keyboard is drawn over the sign-in
   book, so a name can be typed without a keyboard.
 
+**Two games, one launcher**
+
+- The Master Launcher lists *European Adventures* and *The Magnificent Puppet
+  Show*, with each game's disc, saved games and status.
+- Shared picture, controller and full-screen settings live in one
+  `settings.ini`; each game keeps its own disc and its own options.
+- European Adventures keeps the folder v01 already used, so existing saves and
+  a built engine stay exactly where they were. The Puppet Show gets its own
+  folder under the app's.
+
 **Smaller conveniences**
 
-- Skip the opening movies (`skip_intro`).
-- The last saved name is typed into the sign-in book for you (`remember_name`).
+- Skip the opening movies (`skip_intro`, European Adventures).
+- The last saved name is typed into the sign-in book for you (`remember_name`,
+  European Adventures).
 - F9 saves a screenshot into `screenshots/`, beside the saves.
 - Closing the window asks before quitting unsaved, as Alt+F4 did in the
   original.
@@ -76,7 +92,7 @@ art or sound, and neither does the program it builds: the lift is made on your
 machine from your disc, and the game reads its art and sound straight from your
 disc while it runs.
 
-The game has been out of print for decades. Any one of these will do:
+Both games have been out of print for decades. Any one of these will do:
 
 - **A disc you already own.** Make an ISO of it (on a Mac, Disk Utility, then
   File > New Image > Image from the disc). The app takes that file as it is,
@@ -89,50 +105,62 @@ The game has been out of print for decades. Any one of these will do:
   Abandonware is not a licence: the copyright still belongs to its owners, so
   a copy you own is the honest way to run it.
 
+*The Magnificent Puppet Show* (1995) is on its own disc, and the same rules
+apply: use a copy you own, make an ISO of it, and add that disc to the
+launcher. The launcher tells the two games apart and keeps their files
+separate.
+
 Once built, the app is for your own machine only. It contains code made from
 your copy of the game, so please do not pass it on.
 
 ## Downloads
 
-The easy way to play: download a release from the
+The easy way to play: download the latest release from the
 [releases page](https://github.com/prasys/yellow-hat-across-europe/releases/latest)
-and pick the file for your computer. The current release is v01.
+and pick the file for your computer.
 
 ### On Windows 10/11 (64-bit)
 
-Download `Yellow_Hat_Across_Europe-windows-x86_64.zip` (92 MB), then extract
-all of it. Run `Yellow Hat Across Europe.exe` from the extracted folder, not
-from inside the zip.
+Download `The_Little_Girl_in_the_Yellow_Hat-windows-x86_64.zip` (92 MB), then
+extract all of it. Run `The Little Girl in the Yellow Hat.exe` from the
+extracted folder, not from inside the zip. The Master Launcher opens with both
+games listed; use **Add Disc…** for the one you want to play.
 
 Windows will say the publisher is unknown, because the app is not signed:
 choose More info, then Run anyway.
 
-Settings and saves are in `%APPDATA%\MadelineEuropeanAdventures`.
+Shared settings are in `%APPDATA%\TheLittleGirlInTheYellowHat\settings.ini`.
+European Adventures keeps its saves in `%APPDATA%\MadelineEuropeanAdventures`;
+the Puppet Show's are under `%APPDATA%\TheLittleGirlInTheYellowHat\games\puppet-show`.
 
 ### On a Mac (macOS 13 or later, Apple silicon)
 
-Download `Yellow_Hat_Across_Europe-macos-arm64.dmg` (117 MB). Open it and drag
-the app to Applications.
+Download `The_Little_Girl_in_the_Yellow_Hat-macos-arm64.dmg` (117 MB). Open it
+and drag **The Little Girl in the Yellow Hat** to Applications.
 
 Apple has not signed the app, so macOS blocks the first open. Go to System
 Settings, then Privacy & Security, scroll down, then Open Anyway.
 
 There is no Intel Mac build.
 
-Saves are in `~/Library/Application Support/MadelineEuropeanAdventures`.
+Shared settings are in
+`~/Library/Application Support/TheLittleGirlInTheYellowHat/settings.ini`.
+European Adventures keeps its saves in
+`~/Library/Application Support/MadelineEuropeanAdventures`; the Puppet Show's
+are under `~/Library/Application Support/TheLittleGirlInTheYellowHat/games/puppet-show`.
 
 ### On Linux (x86-64 or aarch64)
 
 Download the AppImage for your CPU:
-`Yellow_Hat_Across_Europe-x86_64.AppImage` (about 120 MB) or
-`Yellow_Hat_Across_Europe-aarch64.AppImage` (about 112 MB). It needs glibc 2.39
-or newer, which means Ubuntu 24.04, Fedora 40 and later.
+`The_Little_Girl_in_the_Yellow_Hat-x86_64.AppImage` (about 120 MB) or
+`The_Little_Girl_in_the_Yellow_Hat-aarch64.AppImage` (about 112 MB). It needs
+glibc 2.39 or newer, which means Ubuntu 24.04, Fedora 40 and later.
 
 Make it executable, then run it:
 
 ```sh
-chmod +x Yellow_Hat_Across_Europe-x86_64.AppImage
-./Yellow_Hat_Across_Europe-x86_64.AppImage
+chmod +x The_Little_Girl_in_the_Yellow_Hat-x86_64.AppImage
+./The_Little_Girl_in_the_Yellow_Hat-x86_64.AppImage
 ```
 
 Your file manager does the same through "Allow executing as program".
@@ -140,17 +168,21 @@ Your file manager does the same through "Allow executing as program".
 Music needs a General MIDI SoundFont installed, for example `soundfont-fluid`
 or `fluid-soundfont-gm`. Without one, the game plays silently.
 
-Saves are in `~/.local/share/madeline-european-adventures`.
+Shared settings are in
+`~/.local/share/the-little-girl-in-the-yellow-hat/settings.ini`. European
+Adventures keeps its saves in `~/.local/share/madeline-european-adventures`;
+the Puppet Show's are under `~/.local/share/the-little-girl-in-the-yellow-hat/games/puppet-show`.
 
 ### Your first run, on every system
 
-None of these files holds any of the game. Open the app and choose your own
-disc image, either the `.iso` or the `.zip` it was downloaded in. The app
-unpacks it and translates the game's program on your computer, which takes a
-minute or two the first time and again after an app update. Then press Play.
-Nothing else needs installing: the app carries its own Python and the zig C
-compiler, and the translated engine lives in the data folder (`engine/` beside
-the saves), not inside the app.
+None of these files holds any of the games. Open the app, pick a game in the
+library, then choose your own disc image for it: either the `.iso` or the
+`.zip` it was downloaded in. **Add Disc…** works out which game the disc is.
+The app unpacks it and translates that game's program on your computer, which
+takes a minute or two the first time and again after an app update. Then press
+Play. Nothing else needs installing: the app carries its own Python and the
+zig C compiler, and the translated engine lives in the game's data folder
+(`engine/` beside its saves), not inside the app.
 
 The engine is built from your disc, so it is for your own machine. Do not pass
 the data folder on.
@@ -200,17 +232,20 @@ them in a folder, skip this step and use `make CD=/that/folder` and
 seconds on a recent Mac:
 
 ```sh
-make                                   # lifts MADEURO.EXE, builds build/madeline
+make                                   # European Adventures: build/madeline
+make GAME=mate                         # The Puppet Show: build/mate/madeline-mate
 ```
 
 **5. Open the app.**
 
 ```sh
-make launch                            # the app: settings and a Play button
+make launch                            # build the Master Launcher and open it
 ```
 
-`make launch` builds `build/The Little Girl in the Yellow Hat Across Europe.app`
-and opens it. `make run` starts the game directly instead.
+`make launch` builds `build/The Little Girl in the Yellow Hat.app` and opens
+it. With both engines built, both games in its library are ready. `make run`
+starts European Adventures directly instead (`make GAME=mate run` starts the
+Puppet Show).
 
 ## Build it on Windows 10/11 (64-bit)
 
@@ -244,25 +279,29 @@ make extract ISO=/c/Users/you/Desktop/Madeline_European_Adventures.iso
 **4. Build it.**
 
 ```sh
-make                                   # lifts MADEURO.EXE, builds build/madeline.exe
+make                                   # European Adventures: build/madeline.exe
+make GAME=mate                         # The Puppet Show: build/mate/madeline-mate.exe
 ```
 
 **5. Open the launcher.**
 
 ```sh
-make launch                            # the launcher: settings and a Play button
+make launch                            # build the Master Launcher and open it
 ```
 
-`make launch` builds the folder `build/app` and opens
-`Yellow Hat Across Europe.exe` in it: the launcher, with the engine and the
-DLLs it needs beside it, so it also starts from Explorer. It can unpack a
-disc image itself (Windows mounts it) and rebuilds the engine for a
-different disc through the MSYS2 it was built with. `make run` starts the
-game directly instead, from the MSYS2 shell. Settings and saves are in
-`%APPDATA%\MadelineEuropeanAdventures`; what the game printed on its last
-run from the launcher is in `last-run.log` there. As on the Mac, `build/app`
-contains code made from your copy of the game: do not pass it on.
-([brief 05](docs/briefs/05-windows-build.md) has what is left.)
+`make launch` builds the folder `build/The Little Girl in the Yellow Hat` and
+opens `The Little Girl in the Yellow Hat.exe` in it: the Master Launcher, with
+the engine and the DLLs it needs beside it, so it also starts from Explorer.
+It can unpack a disc image itself (Windows mounts it) and rebuilds that game's
+engine for a different disc through the MSYS2 it was built with. `make run`
+starts European Adventures directly instead, from the MSYS2 shell. Shared
+settings are in `%APPDATA%\TheLittleGirlInTheYellowHat\settings.ini`;
+European Adventures' saves are in `%APPDATA%\MadelineEuropeanAdventures`, the
+Puppet Show's in `%APPDATA%\TheLittleGirlInTheYellowHat\games\puppet-show`.
+What the game printed on its last run from the launcher is in `last-run.log`
+in its folder. As on the Mac, `build/The Little Girl in the Yellow Hat`
+contains code made from your copy of a game: do not pass it on. ([brief 05](docs/briefs/05-windows-build.md) has
+what is left.)
 
 ## Build it on Linux (x86-64)
 
@@ -294,7 +333,8 @@ make extract ISO=/path/to/your/Madeline_European_Adventures.iso
 **4. Build it.**
 
 ```sh
-make                                   # lifts MADEURO.EXE, builds build/madeline
+make                                   # European Adventures: build/madeline
+make GAME=mate                         # The Puppet Show: build/mate/madeline-mate
 ```
 
 **5. Open the launcher.**
@@ -304,25 +344,27 @@ make launch                            # the launcher: settings and a Play butto
 make desktop                           # optional: put it in your desktop's menu (make undesktop removes it)
 ```
 
-![the Linux launcher, dark theme, with a disc chosen and the engine built for it](docs/launcher-linux.png)
+`make launch` builds the folder `build/app` and opens the Master Launcher in
+it: the same window as on the Mac and Windows. It unpacks a disc image itself
+(with the kit, 7z or bsdtar), rebuilds a game's engine for a different disc
+through this checkout, shows which SoundFont the music will use and lets you
+choose another, and lists the saved games. `make run` starts European
+Adventures directly instead. What the game printed on its last run from the
+launcher is in `last-run.log` in its folder. As on the other systems,
+`build/app` contains code made from your copy of a game: do not pass it on.
 
-`make launch` builds the folder `build/app` and opens the launcher in it: the
-same window as on the Mac and Windows. It unpacks a disc image itself (with
-7z or bsdtar), rebuilds the engine for a different disc through this
-checkout, shows which SoundFont the music will use and lets you choose
-another, and lists the saved games. `make run` starts the game directly
-instead. What the game printed on its last run from the launcher is in
-`last-run.log` beside the saves. As on the other systems, `build/app`
-contains code made from your copy of the game: do not pass it on.
-
-Saves and settings are in `~/.local/share/madeline-european-adventures/`
-(`$XDG_DATA_HOME`). The packages above install a General MIDI SoundFont where
-it is looked for; any other `.sf2` can be named with `soundfont=` in
-`madeline.ini`. Without FluidSynth or a SoundFont the game plays with its
-speech and effects and no music (it says so once at start). SDL draws on
-Wayland itself when it can; `SDL_VIDEODRIVER=x11` runs it through XWayland
-instead. arm64 Linux should build the same way (CI builds it); the game has
-not been played on one.
+Shared settings are in
+`~/.local/share/the-little-girl-in-the-yellow-hat/settings.ini`
+(`$XDG_DATA_HOME`). European Adventures' saves are in
+`~/.local/share/madeline-european-adventures/`; the Puppet Show's are in
+`~/.local/share/the-little-girl-in-the-yellow-hat/games/puppet-show/`. The
+packages above install a General MIDI SoundFont where it is looked for; any
+other `.sf2` can be chosen in the launcher or named with `soundfont=` in
+`settings.ini`. Without FluidSynth or a SoundFont the games play with speech
+and effects and no music (they say so once at start). SDL draws on Wayland
+itself when it can; `SDL_VIDEODRIVER=x11` runs it through XWayland instead.
+arm64 Linux should build the same way (CI builds it); neither game has been
+played on one.
 
 ## Playing
 
@@ -358,27 +400,37 @@ not been played on one.
   print dialog for it: pick a printer there, or its PDF menu to save a copy
   somewhere else. On Windows and Linux the PDF is opened in your PDF viewer,
   to print from there.
-- Saved games are kept in
+- European Adventures' saves are in
   `~/Library/Application Support/MadelineEuropeanAdventures/CWONDERS/MADEURO/`
   (Linux: `~/.local/share/madeline-european-adventures/CWONDERS/MADEURO/`).
+  The Puppet Show has five slots in
+  `<app folder>/games/puppet-show/MATE/MAD320/`; the launcher lists only slots
+  that have actually been saved, not the blank ones the installer copied from
+  the disc.
+- The Puppet Show signs in the same way, then saves a slot when you leave the
+  theatre; it asks "Exit?" first.
 
-Options: set them in the launcher, or on the command line, or in
-`madeline.ini` in `~/Library/Application Support/MadelineEuropeanAdventures/`
-(the launcher and the game both read and write that file):
+Options: set them in the Master Launcher, or on the command line, or in the
+files it and the engines read. Settings every game shares live in
+`settings.ini` in the app's folder (`~/Library/Application
+Support/TheLittleGirlInTheYellowHat/settings.ini` on a Mac); a game's disc
+and its own options live in its `madeline.ini` (for European Adventures, the
+old `~/Library/Application Support/MadelineEuropeanAdventures/madeline.ini`).
+The tables say which is which:
 
-| Command line | `madeline.ini` | |
+| Command line | File | |
 |---|---|---|
-| `--skip-intro` | `skip_intro=1` | Go straight to the main menu |
-| `--fullscreen` | `fullscreen=1` | Start full screen |
-| | `remember_name=0` | Do not type the last saved name into the sign-in book |
-| | `smooth=0` | Show the original pixels: no melting of the 256-colour dithering (F10) |
-| | `upscale=xbr` | Redraw edges at twice the size before scaling: slanted ink lines lose their stair-steps (F8). Off by default |
-| | `scale=sharp` | Scaling to the window: `smooth` (default), `sharp`, `crt`, `nearest`, `integer` (F12) |
-| | `gamepad=0` | Ignore game controllers |
-| | `pointer=game` | The game's own pointers, which change shape over things you can click (the girl, arrows over doors). By default a plain arrow everywhere |
-| | `bars=black` | Black beside the picture when full screen, instead of a blur of it |
-| *path* | `cd=/path` | The folder with the disc's files |
-| | `soundfont=/path/to.sf2` | Linux: the SoundFont the music is played with (else a system one is looked for) |
+| `--skip-intro` | `madeline.ini` | `skip_intro=1`: go straight to the main menu (European Adventures) |
+| | `madeline.ini` | `remember_name=0`: do not type the last saved name into the sign-in book (European Adventures) |
+| | `madeline.ini` | `cd=/path`: the folder with that game's disc files |
+| `--fullscreen` | `settings.ini` | `fullscreen=1`: start full screen |
+| | `settings.ini` | `smooth=0`: show the original pixels, no melting of the 256-colour dithering (F10) |
+| | `settings.ini` | `upscale=xbr`: redraw edges at twice the size before scaling, so slanted ink lines lose their stair-steps (F8). Off by default |
+| | `settings.ini` | `scale=sharp`: scaling to the window: `smooth` (default), `sharp`, `crt`, `nearest`, `integer` (F12) |
+| | `settings.ini` | `gamepad=0`: ignore game controllers |
+| | `settings.ini` | `pointer=game`: the game's own pointers, which change shape over things you can click (the girl, arrows over doors). By default a plain arrow everywhere |
+| | `settings.ini` | `bars=black`: black beside the picture when full screen, instead of a blur of it |
+| | `settings.ini` | `soundfont=/path/to.sf2`: Linux, the SoundFont the music is played with (else a system one is looked for) |
 
 ```sh
 build/madeline --skip-intro game/cd
@@ -386,43 +438,50 @@ build/madeline --skip-intro game/cd
 
 ## The app
 
-![the launcher before a disc is chosen: settings, saved games, Play](docs/launcher.png)
+![the Master Launcher with both games in the library, European Adventures' disc ready, its saved games and shared picture settings](docs/launcher.png)
 
-One window: choose your disc, set how the game starts and looks, see your
-saved games, press Play. Its icon and the hat in its header are drawn by the
-project (`launcher/make_icon.swift`); nothing in it comes from the game.
+The Master Launcher's one window has a library on the left and, for the game
+chosen, its disc, saved games and settings on the right. Each game has a
+badge: **Add disc**, **Build**, or **Ready**. Its icon and the hat in its
+header are drawn by the project (`launcher/make_icon.swift`); nothing in it
+comes from either game. **Add Disc…** takes an `.iso`, the `.zip` it came in,
+or a folder, and works out which game it is (a compilation holding both games
+is recognised too).
 
 ### What happens when you choose a disc
 
-The game's program cannot be shipped, so it is made on your Mac from your disc.
-Choosing a disc image sets this off, in the folders shown:
+Neither game's program can be shipped, so it is made on your computer from
+your disc. Choosing a disc image sets this off, in the folders shown:
 
 | Step | What | Where it goes |
 |---|---|---|
-| 1. Unpack | The `.iso` is unpacked with the system's `bsdtar`. (A folder you chose is used where it is.) | `~/Library/Application Support/MadelineEuropeanAdventures/disc/` |
-| 2. Check | The engine is asked whether it was built from this disc's `MADEURO.EXE` (`madeline --check`). If yes, stop here. | |
-| 3. Lift | pcrecomp translates `MADEURO.EXE` (148 KB of 1996 x86 code) into C: 932 functions. | `build/gen/` in the source checkout |
-| 4. Compile | That C is compiled and linked with the host (`src/`) and pcrecomp's Win32 layer into the engine. | `build/madeline`, then copied into the app |
-| 5. Play | The engine reads the art, sound and scripts straight from the unpacked disc. | saves in `.../MadelineEuropeanAdventures/CWONDERS/MADEURO/` |
+| 1. Unpack | The `.iso` is unpacked by the kit (a release) or the system's `bsdtar` (a checkout). A folder you chose is used where it is. | `<game folder>/disc/` |
+| 2. Check | The engine is asked whether it was built from this disc's EXE (`--check`). If yes, stop here. | |
+| 3. Lift | pcrecomp translates the game's program into C: 932 functions for `MADEURO.EXE` (148 KB of 1996 x86 code), the Win16 program's segments for `MATE.EXE`. | `build/gen/` (or `build/mate/gen/`) in the source checkout |
+| 4. Compile | That C is compiled and linked with the host (`src/`) and the game's runtime into the engine. | `build/madeline` or `build/mate/madeline-mate`, then copied into the app |
+| 5. Play | The engine reads the art, sound and scripts straight from the unpacked disc. | European Adventures: `.../MadelineEuropeanAdventures/CWONDERS/MADEURO/`. Puppet Show: `<app folder>/games/puppet-show/MATE/MAD320/` |
 
-Steps 3 and 4 take about fifteen seconds and only happen for a disc the engine
+Steps 3 and 4 take about fifteen seconds for European Adventures (a minute or
+two for the Puppet Show the first time) and only happen for a disc the engine
 was not already built for; the window shows "Engine built for this disc" when
 it is ready. They need the source checkout the app was built from (the app
 remembers where that is), the Xcode command-line tools and Homebrew's SDL2.
-Because the app then contains code made from your copy of the game, it is
-for your own machine: do not pass it on.
+Because the app then contains code made from your copy of a game, it is for
+your own machine: do not pass it on.
 
 ### Ways to run it, in one line each
 
 | | |
 |---|---|
-| `make launch` | Build the app and open it: settings, saved games, Play. |
-| `make run` | Build and start the game directly, with the settings last saved. |
-| `build/madeline --skip-intro game/cd` | Straight to the main menu. |
+| `make launch` | Build the Master Launcher and open it: the library, settings, saved games, Play. |
+| `make run` | Build and start European Adventures directly, with the settings last saved. |
+| `make GAME=mate run` | The same for The Magnificent Puppet Show. |
+| `build/madeline --skip-intro game/cd` | Straight to European Adventures' main menu. |
 | `build/madeline --fullscreen game/cd` | Full screen (`--windowed` for a window). |
 | `build/madeline --check game/cd` | Only say whether this engine was built for that disc (exit 0 yes, 3 no). |
-| `make CD=/other/disc` | Rebuild the engine for a different disc folder. |
-| `scripts/playtest.sh OUT "SCRIPT"` | No window, fast-forwarded, scripted clicks and screenshots: for testing. |
+| `make CD=/other/disc` | Rebuild European Adventures' engine for a different disc folder. |
+| `make GAME=mate CD=/other/disc` | The same for the Puppet Show. |
+| `scripts/playtest.sh OUT "SCRIPT"` | No window, fast-forwarded, scripted clicks and screenshots: for testing (`MADELINE_GAME=mate` for the Puppet Show). |
 
 ### Picture modes, in one line each
 
@@ -487,16 +546,39 @@ minute and showed it ready, and that engine boots to the main menu headless
 real Windows runner; the macOS dmg is built and selftested on a Mac runner.
 Neither of those two has been played with a real disc.
 
-Known gaps: only the first scene and the activities' first screens have been played by the
-tests. [docs/ROADMAP.md](docs/ROADMAP.md) lists everything still to build.
+*Madeline and the Magnificent Puppet Show* (2026-12-06, Mac):
+`make GAME=mate` lifts its Win16 `MATE.EXE` and builds `build/mate/madeline-mate`
+on this project's own Win16 runtime. Played by hand in a window on macOS
+(Apple silicon) from the Master Launcher and found working; scripted
+play-throughs pass its start-up checks and show the logos, the whole opening
+movie, the name screen (typed, and on the game's own keyboard; it spells the
+name aloud), the theatre menu and the school scene, with speech paced by the
+sound actually played; closing asks "Exit?" and saves the slot. Deep
+activities (painting, puppet show, French/Spanish) and loading a saved slot back
+remain untested.
+
+The Master Launcher (2026-12-06): one window on macOS, Linux and Windows with
+both games in a library, each game's own disc, saves and settings, and a
+shared `settings.ini` for picture, controller and full-screen options. Opened
+and tested on macOS (Apple silicon) with both games, and checked by its own
+window snapshots on macOS for both games (an engine built for each disc, both
+listed Ready, European Adventures' extra options shown and the Puppet Show's
+hidden), and built cleanly as a stub app on macOS. The Linux and Windows
+launchers build and pass syntax checks; nobody has clicked through them yet.
+A release now carries both games' kits, so either can be built from the
+player's own disc.
+
+Known gaps: only the first scene and the activities' first screens have been
+played by the tests. [docs/ROADMAP.md](docs/ROADMAP.md) lists everything still
+to build.
 
 ## Where this is going
 
 The next big thing I want is the game on a tablet: iPads and iPhones, and
 Android tablets. The picture is 4:3 and the mouse is nearly all the game asks
-for, which suits a touch screen. Two pieces are already in: `src/osk.c` draws a
+for, which suits a touch screen. Two pieces are already in: `src/core/osk.c` draws a
 keyboard on the screen for the sign-in book when there are no real keys, and
-`src/pad.c` already tells a finger tap from a mouse click. What is missing is
+`src/core/pad.c` already tells a finger tap from a mouse click. What is missing is
 real hardware to try it on, and a way to build the game for those devices.
 
 A tablet with a game controller is the shortest road to playing on one today,
@@ -509,24 +591,29 @@ The order I want to take these in is in [docs/ROADMAP.md](docs/ROADMAP.md).
 ```
 your disc ──extract──> game/cd/MADEURO.EXE ──pcrecomp──> build/gen/*.c  (932 functions)
                                                               │
-        src/*.c (this repo) + pcrecomp's win32hle runtime ────┴──> build/madeline
+        src/ (this repo) + pcrecomp's win32hle runtime ───────┴──> build/madeline
 ```
 
 | File | What it does |
 |---|---|
-| `src/main.c` | Maps your disc as `D:`, a folder in your home as `C:`, boots the image |
-| `src/gfx.c` | The display: GDI + `WING32.DLL` on a palette-indexed 640x480 screen, so palette fades and colour cycling work as on 256-colour Windows; smooths the dithering; draws the mouse pointer |
-| `src/xbr.c` | The optional xBR doubling of the picture |
-| `src/print.c` | The printer: the game's one printed page, kept as a PDF. `src/mac/print_mac.m` puts the Mac's print dialog on it |
-| `src/audio.c` | `waveOut` on SDL audio, with buffers reported done when actually heard (the game times animation by it); MCI for the music |
-| `src/midi.c` | Standard MIDI Files on AudioToolbox; on Linux, FluidSynth into SDL's audio |
+| `games/catalog.json` | The games this app knows (European Adventures and The Magnificent Puppet Show) |
+| `src/games/euro/euro.c` | European Adventures itself: the CD-ROM drive check, the installer's registry entry, skipping the opening, remembering the player's name, where typing is wanted |
+| `src/runtime/win32/host32.c` | The Win32 runtime: maps your disc as `D:`, a folder in your home as `C:`, boots the image; the clock, the window's size, messages, cursors |
+| `src/runtime/win32/gdi32_shim.c` | GDI + `WING32.DLL` and the printer's calls, onto the core's screen and PDF page |
+| `src/runtime/win32/winmm32_shim.c` | `waveOut` and MCI, onto the core's sound |
+| `src/games/mate/` | The Magnificent Puppet Show: its installer's registry values and files, and the three 386 blitters the recompiler cannot lift (`use32.c`) |
+| `src/runtime/win16/` | The Win16 runtime, on SDL and the core with no Windows underneath: the NE file's segments and resources, memory and huge blocks, files and DOS calls, the window and its messages, GDI and WinG, waveOut, MCI and the multimedia timer |
+| `src/core/display.c` | The display: a palette-indexed 640x480 screen, so palette fades and colour cycling work as on 256-colour Windows; smooths the dithering; draws the mouse pointer |
+| `src/core/xbr.c` | The optional xBR doubling of the picture |
+| `src/core/print_core.c` | The printer: the game's one printed page, kept as a PDF. `src/mac/print_mac.m` puts the Mac's print dialog on it |
+| `src/core/mixer.c`, `audio_core.c` | Sound on SDL audio, with buffers reported done when actually heard (the game times animation by it); the music's sequencer |
+| `src/core/midi.c` | Standard MIDI Files on AudioToolbox; on Linux, FluidSynth into SDL's audio |
+| `src/core/config.c`, `platform.c` | Settings (a game's `madeline.ini` over the app's `settings.ini`), the clock, message boxes; where the player's files live on each system |
 | `src/win/` | Windows only: the POSIX calls pcrecomp's Win32 layer makes, on the Windows API; MIDI on MCI; opening a printed PDF |
-| `src/platform.c` | Where the player's files live on each system |
-| `src/shims.c` | The CD-ROM drive check, the installer's registry entry, the clock, the window's size |
-| `src/pad.c` | A game controller as the mouse and a few keys; tells mouse-and-keys, touch and pad apart |
-| `src/osk.c` | The keyboard drawn on the screen for the sign-in book, when there are no real keys |
-| `src/debug.c` | A script driver for tests; screenshots |
-| `launcher/` | The macOS app: a SwiftUI settings window and Play button around the engine. `launcher/win/`: the same window on Win32; `launcher/linux/`: on GTK 4 |
+| `src/core/pad.c` | A game controller as the mouse and a few keys; tells mouse-and-keys, touch and pad apart |
+| `src/core/osk.c` | The keyboard drawn on the screen for the sign-in book, when there are no real keys |
+| `src/core/debug.c` | A script driver for tests; screenshots |
+| `launcher/` | The macOS Master Launcher: a SwiftUI library, settings and Play button around the engines (`Catalog.swift`, `Settings.swift`, `LauncherApp.swift`). `launcher/win/`: the same window on Win32; `launcher/linux/`: on GTK 4. All three read `games/catalog.json` and keep the same settings contract as `src/core/config.c` |
 | `third_party/pcrecomp` | The recompiler and the Win32 layer (submodule) |
 
 [docs/NOTES.md](docs/NOTES.md) has what was learned about the executable;
@@ -536,8 +623,8 @@ your disc ──extract──> game/cd/MADEURO.EXE ──pcrecomp──> build/g
 
 ```sh
 make lint      # warnings as errors in src/ and the launcher, clang-tidy, shellcheck, ruff
-make test      # the kit's tests, the engine's start and its agreement with the kit;
-               # with the game in game/cd, also a boot to the main menu
+make test      # the kit's tests, both engines' start and their agreement with the kit;
+               # with a game in game/cd (game/mate-cd), also a boot to its menu (name screen)
 ```
 
 Both run in CI (`.github/workflows/build.yml`) on every system, without the
@@ -550,6 +637,9 @@ clicks and keys, and writes screenshots plus a contact sheet:
 ```sh
 scripts/playtest.sh /tmp/out "68000 click 320 280; 100000 type MAX; 112000 click 560 440; 150000 shot menu.bmp; 151000 quit"
 ```
+
+`MADELINE_GAME=mate` plays The Magnificent Puppet Show instead
+(`build/mate/madeline-mate`, `game/mate-cd`).
 
 Times are milliseconds on the game's clock. Useful switches when something
 breaks: `MADELINE_TRACE=1` (every Win32 call), `HLE_FILETRACE=1` (file opens),

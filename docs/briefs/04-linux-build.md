@@ -14,9 +14,9 @@ Already portable:
 
 - pcrecomp's win32hle is POSIX + SDL2 and documents 64-bit "based" Linux hosts
   (`HLE_BASED=1` in its `build_selftests.sh`).
-- Drawing, the pointer, smoothing, sound effects and speech (`gfx.c`,
-  `audio.c`) only use SDL through win32hle.
-- `src/platform.c` picks the data folder: `$XDG_DATA_HOME/madeline-european-adventures`
+- Drawing, the pointer, smoothing, sound effects and speech (`src/core/display.c`,
+  `audio_core.c`) only use SDL through win32hle.
+- `src/core/platform.c` picks the data folder: `$XDG_DATA_HOME/madeline-european-adventures`
   (default `~/.local/share/...`). Written, not yet run on Linux.
 - Scripts: `lift.sh` (sha256sum or shasum), `extract_iso.sh` (bsdtar or 7z),
   `playtest.sh` (sips or ffmpeg). The Makefile only adds Apple frameworks on
@@ -44,7 +44,7 @@ Already portable:
       position at non-integer scales, F9-F12, close button dialog.
 - [ ] **Sound**: SDL audio through PipeWire/PulseAudio; check speech pacing
       (animation is timed by played audio, see `AGENTS.md`).
-- [x] **MIDI** (`src/midi.c`, the `#else` branch is silent): FluidSynth behind
+- [x] **MIDI** (`src/core/midi.c`, the `#else` branch is silent): FluidSynth behind
       the same six functions, found with `pkg-config fluidsynth` at build time
       (`-DHAVE_FLUIDSYNTH`), a system SoundFont
       (`/usr/share/sounds/sf2/FluidR3_GM.sf2` and friends, or `soundfont=` in

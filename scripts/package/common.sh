@@ -34,7 +34,9 @@ fetch() {
 # A zig for the machine doing the packaging (to cross-compile the Windows
 # host and launcher), as opposed to the one put in a kit. Prints its path.
 host_zig() {
-    hz="$(uname -m)-$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')"
+    # zig spells Apple silicon aarch64; uname says arm64.
+    case $(uname -m) in arm64) zm=aarch64 ;; *) zm=$(uname -m) ;; esac
+    hz="$zm-$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')"
     if [ ! -x "$CACHE/zig-$hz-$ZIG_VERSION/zig" ]; then
         tar -xJf "$(fetch "https://ziglang.org/download/$ZIG_VERSION/zig-$hz-$ZIG_VERSION.tar.xz")" -C "$CACHE"
     fi
@@ -56,6 +58,11 @@ kit_common() {
     kit=$1 zs=$2 ps=$3; shift 3
     mkdir -p "$kit"
     cp "$ROOT/kit/madeline_kit.py" "$kit/"
+    cp "$ROOT/games/catalog.json" "$kit/catalog.json"
+    cp "$ROOT/scripts/ne_entry.py" "$kit/ne_entry.py"
+    cp "$ROOT/src/runtime/win16/win16_imports.json" "$kit/win16_imports.json"
+    mkdir -p "$kit/win16_shims"
+    cp "$ROOT"/src/runtime/win16/*.c "$kit/win16_shims/"
     # The recompiler's tools only: its runtime is in host/, already compiled.
     rm -rf "$kit/pcrecomp" && mkdir -p "$kit/pcrecomp"
     (cd "$ROOT/third_party/pcrecomp" && tar --exclude=__pycache__ -cf - tools) | tar -xf - -C "$kit/pcrecomp"
@@ -110,6 +117,13 @@ write_kit_json() {
     python3 - "$kit/kit.json" "$(kit_version)" "$target" "${COPY:-}" "${LIBPATH:-}" "$@" <<'EOF'
 import json, sys
 out, version, target, copy, libpath, *link = sys.argv[1:]
+objects = [x for x in link if x.startswith('@/host/obj/')]
+syslibs = [x for x in link if x not in objects]
+def has(path): return [x for x in objects if path in x]
+plat = [x for x in objects if '/mac/' in x or '/win/' in x]
+core = has('/core/')
+euro = core + plat + has('/hle/') + has('/rt-win32/') + has('/game-euro/') + syslibs
+mate = core + plat + [x for x in has('/hle/') if x.endswith('/screen.o')] + has('/rt-win16/') + has('/game-mate/') + syslibs
 with open(out, "w") as f:
     json.dump({
         "version": version,
@@ -117,9 +131,13 @@ with open(out, "w") as f:
         "zig": "@/zig/zig.exe" if "windows" in target else "@/zig/zig",
         "pcrecomp": "@/pcrecomp",
         "site": "@/site",
-        "include": ["@/host/include"],
+        "games": {
+            "european-adventures": {"include": ["@/host/include/win32"], "defines": ["-DRECOMP_MEM_BASE=0x100000000000ull"], "link": euro, "copy": copy.split(), "libpath": libpath},
+            "puppet-show": {"include": ["@/host/include/win16"], "defines": [], "link": mate, "copy": copy.split(), "libpath": libpath},
+        },
+        "include": ["@/host/include/win32"],
         "defines": ["-DRECOMP_MEM_BASE=0x100000000000ull"],
-        "link": link,
+        "link": euro,
         "copy": copy.split(),
         "libpath": libpath,
     }, f, indent=2)
@@ -131,15 +149,22 @@ EOF
 # not an archive: an archive would drop any whose only use is a constructor.
 host_objects() {
     kit=$1 obj=$2
-    rm -rf "$kit/host" && mkdir -p "$kit/host/obj" "$kit/host/include"
-    cp "$obj"/hle/*.o "$obj"/src/*.o "$kit/host/obj/"
-    for d in win mac; do                      # src/win (Windows), src/mac (macOS)
-        if [ -d "$obj/src/$d" ]; then cp "$obj/src/$d"/*.o "$kit/host/obj/"; fi
+    mkdir -p "$kit/host/obj" "$kit/host/include/win32" "$kit/host/include/win16"
+    # hle: pcrecomp's win32hle; core, rt-win32, game-euro: src/core,
+    # src/runtime/win32, src/games/euro; win, mac: src/win (Windows), src/mac (macOS).
+    # Their names do not collide, so they go into one folder.
+    for d in hle core rt-win32 game-euro rt-win16 game-mate win mac; do
+        if [ -d "$obj/$d" ]; then mkdir -p "$kit/host/obj/$d"; cp "$obj/$d"/*.o "$kit/host/obj/$d/"; fi
     done
-    cp "$ROOT/third_party/pcrecomp/runtime/recomp32/recomp_types.h" "$kit/host/include/"
+    for d in hle core rt-win32 game-euro; do
+        [ -d "$obj/$d" ] || { echo "host_objects: no $obj/$d (make STUB=1 first)" >&2; return 1; }
+    done
+    cp "$ROOT/third_party/pcrecomp/runtime/recomp32/recomp_types.h" "$kit/host/include/win32/"
+    cp "$ROOT/third_party/pcrecomp/runtime/win16/cpu.h" "$kit/host/include/win16/"
+    cp "$ROOT/src/runtime/win16/mem_layout.h" "$kit/host/include/win16/"
 }
 
 # The host objects as kit.json link arguments.
 host_link_args() {
-    for o in "$1"/host/obj/*.o; do printf '@/host/obj/%s\n' "${o##*/}"; done
+    find "$1/host/obj" -name '*.o' -type f | sort | while IFS= read -r o; do printf '@/%s\n' "${o#"$1/"}"; done
 }

@@ -1,6 +1,6 @@
 /*
  * print_mac.m - a printed page on a Mac: the system's print dialog, with the
- * PDF print.c made as the document. The dialog is the Mac's own, so it offers
+ * PDF src/core/print_core.c made as the document. The dialog is the Mac's own, so it offers
  * every printer, the paper, a preview, and "Save as PDF". The game ran on
  * this (the main) thread and waits here, as it would for a message box.
  */

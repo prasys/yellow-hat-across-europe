@@ -19,11 +19,11 @@ Status (2026-11-15): running on macOS; see `ROADMAP.md` for what is left and
   game selects them with `SetCursor` (an arrow, and a different one over
   something clickable) and hides the pointer with `ShowCursor` during movies.
   Handing them to SDL as system cursors showed nothing in the real window, so
-  the host draws the pointer into the picture itself (`gfx.c`).
+  the host draws the pointer into the picture itself (`src/core/display.c`).
   Which one is chosen from the mask byte under the pointer (from 0x403140 on):
   resource 6 is the arrow, 2 the girl over something clickable, 7, 8 and 10
   for other kinds of spot. `LoadCursorA` is called again at every change, so
-  it must give back the same handle each time (`shims.c`).
+  it must give back the same handle each time (`src/runtime/win32/host32.c`).
 
 ## Start-up checks
 
@@ -119,7 +119,7 @@ click, so it can be played with the mouse alone. Screen 14 has not been
 reached, so what it types into is not known. `PeekMessageA` is the only call
 the game reads messages with (no `GetMessage`, no `GetAsyncKeyState`): a
 host that wants a message for itself can take it there (`m_PeekMessageA` in
-`shims.c` does, for the keyboard the host draws).
+`src/runtime/win32/host32.c` does, for the keyboard the host draws).
 
 `0x421D84` is non-zero while a movie plays; `0x41E1CC` counts the start-up
 steps (1 and 2 as the two opening movies start). `--skip-intro` watches those

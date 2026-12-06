@@ -1,6 +1,6 @@
 /* soundfonts.h - where a General MIDI SoundFont is looked for on Linux, in
  * order, when madeline.ini has no soundfont= line. Shared by the engine
- * (src/midi.c), which plays the music with it, and the Linux launcher
+ * (src/core/midi.c), which plays the music with it, and the Linux launcher
  * (launcher/linux), which shows which one will be used. Plain C, no
  * dependencies: the launcher includes it without the rest of src/. */
 #ifndef MADELINE_SOUNDFONTS_H
