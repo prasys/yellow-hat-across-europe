@@ -15,7 +15,7 @@ save) is one key away.
   Whether the bar is in the same place on every scene has **not** been checked.
 - Clicks are ignored while a character speaks (`0x421C80` is 0 then) and while
   a movie plays (`0x421D84` non-zero).
-- `hle_screen_key_hook` (already used for F9 in `src/debug.c`) sees keys before
+- `hle_screen_key_hook` (already used for F9 in `src/core/debug.c`) sees keys before
   the game; `hle_input_mouse` injects a click. The window procedure's own
   click path reads `GetCursorPos`, so the injected click must move the cursor
   there, and should put it back afterwards.

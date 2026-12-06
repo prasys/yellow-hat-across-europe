@@ -24,7 +24,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <unistd.h>
-#include "madeline.h"
+#include "core.h"
 
 static const uint32_t *s_px;         /* the source picture */
 static int16_t *s_y, *s_u, *s_v;     /* and its colours as brightness and two colour differences */

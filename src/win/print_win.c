@@ -1,7 +1,7 @@
 /*
- * print_win.c - a printed page on Windows: the PDF print.c made is opened in
+ * print_win.c - a printed page on Windows: the PDF src/core/print_core.c made is opened in
  * whatever the player has for PDFs (a browser, if nothing else), which has
- * the print dialog. See ../madeline.h for the interface; it is here because
+ * the print dialog. See ../core/core.h for the interface; it is here because
  * it needs <windows.h>.
  */
 #define WIN32_LEAN_AND_MEAN

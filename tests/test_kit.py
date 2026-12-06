@@ -42,7 +42,7 @@ GAME = {"MADEURO.EXE": b"MZ not really the game", "MAD000/MAD000.DAT": b"scene",
 class Cksum(unittest.TestCase):
     """The kit's checksum must be POSIX cksum's: the Makefile ties a checkout's
     engine to a disc with `cksum`, the kit ties a release's with this, and the
-    engine (src/main.c) checks either at start."""
+    engine (src/runtime/win32/host32.c) checks either at start."""
 
     @unittest.skipUnless(shutil.which("cksum"), "no cksum command here")
     def test_matches_cksum(self):
@@ -79,6 +79,21 @@ class KitDir(unittest.TestCase):
     def write_kit(self, version):
         with open(os.path.join(self.kit, "kit.json"), "w") as f:
             json.dump({"version": version, "target": "x86_64-test"}, f)
+
+    def test_find_nested_case_insensitive_paths(self):
+        with tempfile.TemporaryDirectory() as disc:
+            os.makedirs(os.path.join(disc, "mate"))
+            for rel in ("MADEURO.EXE", "mate/mate.exe"):
+                path = os.path.join(disc, *rel.split("/"))
+                with open(path, "wb") as f:
+                    f.write(b"MZ")
+            self.assertTrue(kit.find_exe(disc, "madeuro.exe").endswith("MADEURO.EXE"))
+            self.assertTrue(kit.find_exe(disc, "MATE/MATE.EXE").endswith("mate.exe"))
+
+    def test_engine_names(self):
+        self.assertEqual(kit.engine_exe_name(kit.get_game("european-adventures")), kit.EXE_NAME)
+        expected = "madeline-mate.exe" if kit.WINDOWS else "madeline-mate"
+        self.assertEqual(kit.engine_exe_name(kit.get_game("puppet-show")), expected)
 
 
 class Extract(KitDir):
@@ -171,6 +186,45 @@ class Extract(KitDir):
         with open(os.path.join(dest, "MADEURO.EXE"), "rb") as f:
             self.assertEqual(f.read(), b"second")
         self.assertFalse(os.path.exists(os.path.join(dest, "A.DAT")))
+
+    def test_game_specific_and_auto(self):
+        mate = self.iso({"MATE/MATE.EXE": b"MZ mate"})
+        dest = os.path.join(self.tmp, "mate")
+        with self.assertRaises(kit.KitError) as e:
+            kit.extract(mate, dest)
+        self.assertEqual(e.exception.code, 65)
+        kit.extract(mate, dest, game_id="puppet-show")
+        self.assertTrue(os.path.isfile(os.path.join(dest, "MATE", "MATE.EXE")))
+        auto_dest = os.path.join(self.tmp, "auto")
+        kit.extract(mate, auto_dest, game_id="auto")
+
+
+class Identify(KitDir):
+    def test_directory_and_iso(self):
+        disc = os.path.join(self.tmp, "disc")
+        os.makedirs(os.path.join(disc, "MATE"))
+        with open(os.path.join(disc, "MATE", "MATE.EXE"), "wb") as f:
+            f.write(b"MZ")
+        self.assertEqual(kit.identify(disc), ["puppet-show"])
+        self.assertEqual(kit.identify(self._iso({"MATE/MATE.EXE": b"MZ"})), ["puppet-show"])
+
+    def _iso(self, files):
+        path = os.path.join(self.tmp, "identify.iso")
+        make_iso(path, files)
+        return path
+
+    def test_zip_and_multigame(self):
+        path = self._iso({"MADEURO.EXE": b"euro", "MATE/MATE.EXE": b"mate"})
+        archive = os.path.join(self.tmp, "disc.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.write(path, "disc.iso")
+        self.assertEqual(kit.identify(archive), ["european-adventures", "puppet-show"])
+
+    def test_empty_and_missing(self):
+        self.assertEqual(kit.identify(self._iso({"OTHER.EXE": b"no"})), [])
+        with self.assertRaises(kit.KitError) as e:
+            kit.identify(os.path.join(self.tmp, "missing"))
+        self.assertEqual(e.exception.code, 66)
 
 
 class Check(KitDir):

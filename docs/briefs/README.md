@@ -41,7 +41,7 @@ when the brief's 'Done when' list passes."
 - The result's `launch.outcome.handle` is the agent's handle and
   `launch.prompt.outcome` says whether the brief arrived. To look in later:
   `orca terminal read --terminal <handle> --json`.
-- Briefs that edit the same file (01 and 02 both touch `src/shims.c`) will
+- Briefs that edit the same file (01 and 02 both touch `src/games/euro/euro.c` and `src/runtime/win32/host32.c`) will
   conflict if run at once. Run them one after the other, or expect a merge.
 
 ## Writing a new brief

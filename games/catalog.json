@@ -1,0 +1,33 @@
+{
+  "app_name": "The Little Girl in the Yellow Hat",
+  "games": [
+    {
+      "id": "european-adventures",
+      "title": "Madeline: European Adventures",
+      "subtitle": "Across Europe",
+      "year": 1996,
+      "group": "Adventures",
+      "runtime": "win32-pe",
+      "exe": "MADEURO.EXE",
+      "engine": "madeline-euro",
+      "legacy_engine": "madeline",
+      "save_format": "euro_sav10",
+      "legacy_data_dir": {"macos": "MadelineEuropeanAdventures", "windows": "MadelineEuropeanAdventures", "linux": "madeline-european-adventures"},
+      "features": ["skip_intro", "remember_name", "game_pointers", "printing", "osk"],
+      "status": "ready"
+    },
+    {
+      "id": "puppet-show",
+      "title": "Madeline and the Magnificent Puppet Show",
+      "subtitle": "The Magnificent Puppet Show",
+      "year": 1995,
+      "group": "Adventures",
+      "runtime": "win16-ne",
+      "exe": "MATE/MATE.EXE",
+      "engine": "madeline-mate",
+      "save_format": "mate_sav5",
+      "features": ["game_pointers"],
+      "status": "ready"
+    }
+  ]
+}

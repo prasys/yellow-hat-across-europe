@@ -10,17 +10,17 @@
  * touch screen, `pad BUTTON [MS]` holds a controller's button (a b x y start
  * back up down left right; 80 ms unless said), `pad stick X Y MS` pushes its
  * left stick (percent; `rstick` the right), `peek ADDR` prints a
- * guest dword, `close` is the window's close button, `quit` leaves. Times are on the
+ * guest dword, `win` describes the game's window, `close` is the window's close button, `quit` leaves. Times are on the
  * game's clock, so MADELINE_SPEED shortens them. madeline_debug_tick runs the steps that are due.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "madeline.h"
+#include "core.h"
 
-#define WM_MOUSEMOVE   0x0200u
-#define WM_LBUTTONDOWN 0x0201u
-#define WM_LBUTTONUP   0x0202u
+#define WM_MOUSEMOVE   MADELINE_WM_MOUSEMOVE
+#define WM_LBUTTONDOWN MADELINE_WM_LBUTTONDOWN
+#define WM_LBUTTONUP   MADELINE_WM_LBUTTONUP
 
 static char *g_script, *g_next;
 static uint32_t g_t0, g_release_at;
@@ -58,7 +58,7 @@ static int on_key(int scancode, int down) {
     if (scancode == 66 /* SDL_SCANCODE_F9 */) { if (down) g_shot_wanted = 1; return 1; }
     if (scancode == 65 /* SDL_SCANCODE_F8 */) {          /* xBR on and off, to compare */
         if (down) {
-            int on = madeline_gfx_upscale(!madeline_gfx_upscale(-1));
+            int on = madeline_display_upscale(!madeline_display_upscale(-1));
             madeline_ini_set("upscale", on ? "xbr" : "off");
             fprintf(stderr, "[gfx] xBR %s\n", on ? "on" : "off");
         }
@@ -66,7 +66,7 @@ static int on_key(int scancode, int down) {
     }
     if (scancode == 67 /* SDL_SCANCODE_F10 */) {        /* smoothing on and off, to compare */
         if (down) {
-            int on = madeline_gfx_smooth(!madeline_gfx_smooth(-1));
+            int on = madeline_display_smooth(!madeline_display_smooth(-1));
             madeline_ini_set("smooth", on ? "1" : "0");
             fprintf(stderr, "[gfx] smoothing %s\n", on ? "on" : "off");
         }
@@ -102,7 +102,7 @@ void madeline_debug_tick(uint32_t now) {
         const char *s = getenv("MADELINE_SCRIPT");
         if (s) g_script = g_next = strdup(s);
     }
-    if (g_release_at && now >= g_release_at) { g_release_at = 0; hle_input_mouse(WM_LBUTTONUP, g_rx, g_ry); }
+    if (g_release_at && now >= g_release_at) { g_release_at = 0; madeline_ops->input_mouse(WM_LBUTTONUP, g_rx, g_ry); }
     while (g_next && *g_next) {
         char *end;
         unsigned long at = strtoul(g_next, &end, 10);
@@ -114,36 +114,30 @@ void madeline_debug_tick(uint32_t now) {
         char arg[512];
         if (sscanf(end, "shot %511s", arg) == 1) shot(arg);
         else if (sscanf(end, "click %d %d", &x, &y) == 2) {
-            hle_input_mouse(WM_MOUSEMOVE, x, y);
-            hle_input_mouse(WM_LBUTTONDOWN, x, y);
+            madeline_ops->input_mouse(WM_MOUSEMOVE, x, y);
+            madeline_ops->input_mouse(WM_LBUTTONDOWN, x, y);
             g_rx = x, g_ry = y, g_release_at = now + 80;
         }
         else if (sscanf(end, "touch %d %d", &x, &y) == 2) {              /* a tap on a touch screen: a click, and the player has no keys */
             madeline_input_device = DEV_TOUCH;
-            hle_input_mouse(WM_MOUSEMOVE, x, y);
-            hle_input_mouse(WM_LBUTTONDOWN, x, y);
+            madeline_ops->input_mouse(WM_MOUSEMOVE, x, y);
+            madeline_ops->input_mouse(WM_LBUTTONDOWN, x, y);
             g_rx = x, g_ry = y, g_release_at = now + 80;
         }
         else if (!strncmp(end, "pad ", 4)) madeline_pad_script(end + 4, now);
-        else if (sscanf(end, "move %d %d", &x, &y) == 2) hle_input_mouse(WM_MOUSEMOVE, x, y);
+        else if (sscanf(end, "move %d %d", &x, &y) == 2) madeline_ops->input_mouse(WM_MOUSEMOVE, x, y);
         else if (!strncmp(end, "type ", 5)) {
             for (const char *c = end + 5; *c; c++) {
                 uint32_t vk = (uint32_t)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c);
-                hle_input_key(1, vk, 0); hle_input_key(0, vk, 0);
+                madeline_ops->input_key(1, vk, 0); madeline_ops->input_key(0, vk, 0);
             }
         }
-        else if (sscanf(end, "key %d", &x) == 1) { hle_input_key(1, (uint32_t)x, 0); hle_input_key(0, (uint32_t)x, 0); }
+        else if (sscanf(end, "key %d", &x) == 1) { madeline_ops->input_key(1, (uint32_t)x, 0); madeline_ops->input_key(0, (uint32_t)x, 0); }
         else if (sscanf(end, "peek %x", (unsigned *)&x) == 1)
-            fprintf(stderr, "[script] %lu: [%08X] = %08X\n", at, (unsigned)x, MEM32((uint32_t)x));
-        else if (!strncmp(end, "win", 3)) {
-            int l = 0, t = 0, r = 0, b = 0;
-            uint32_t h = hle_first_hwnd();
-            hle_window_screen_rect(h, &l, &t, &r, &b);
-            fprintf(stderr, "[script] window %08X: %d,%d - %d,%d style %08X, at 320,240: %08X\n", h, l, t, r, b,
-                    hle_window_style(h), hle_window_at(320, 240, NULL, NULL));
-        }
-        else if (!strncmp(end, "close", 5)) hle_post_message(hle_first_hwnd(), 0x0010u /* WM_CLOSE */, 0, 0);   /* the window's close button */
-        else if (!strncmp(end, "quit", 4)) { fprintf(stderr, "[script] quit\n"); hle_exit(0); }
+            fprintf(stderr, "[script] %lu: [%08X] = %08X\n", at, (unsigned)x, madeline_ops->peek_u32((uint32_t)x));
+        else if (!strncmp(end, "win", 3)) madeline_ops->debug_win_info();
+        else if (!strncmp(end, "close", 5)) madeline_ops->post_close();         /* the window's close button */
+        else if (!strncmp(end, "quit", 4)) { fprintf(stderr, "[script] quit\n"); madeline_ops->exit_guest(0); }
         else if (*end) fprintf(stderr, "[script] not understood: %s\n", end);
         g_next = stop ? stop + 1 : NULL;
         while (g_next && *g_next == ' ') g_next++;

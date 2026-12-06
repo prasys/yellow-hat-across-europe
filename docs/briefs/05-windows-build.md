@@ -10,11 +10,11 @@ file, saves and behaviour as the Mac build.
 The game is a Windows program, but its code no longer runs there usefully:
 it needs Win32s-era WinG and a 256-colour palette display, neither of which
 modern Windows has. So Windows gets the same treatment as the Mac: the lifted
-code plus this host's own display (`gfx.c`) and sound (`audio.c`).
+code plus this host's own display (`src/core/display.c`) and sound (`src/core/audio_core.c`).
 
 pcrecomp has a Windows-only runtime, `native32`, that forwards the game's
 imports to the real Win32 API. It is **not** the route: it is 32-bit MSVC,
-has no WinG, would bypass `gfx.c`'s palette screen, and would make Windows a
+has no WinG, would bypass `src/core/display.c`'s palette screen, and would make Windows a
 second, different port. Use win32hle on Windows too.
 
 ## Where it stood (audit of 2026-11-15, before anything was built for Windows; see "To do" for what has been done since)
@@ -22,7 +22,7 @@ second, different port. Use win32hle on Windows too.
 - win32hle is written for POSIX: 16 of its files include `pthread.h`,
   `unistd.h`, `sys/mman.h`, `dirent.h` or BSD sockets, and it has no `_WIN32`
   branches. `recomp_types.h` does support MSVC.
-- `src/platform.c` already has the Windows data folder
+- `src/core/platform.c` already has the Windows data folder
   (`%APPDATA%\MadelineEuropeanAdventures`), unrun.
 - `src/` uses `usleep`, `realpath`, `chdir`, `signal(SIGUSR1)`, `<unistd.h>`.
 - The lifter is Python + capstone: works on Windows as is.
@@ -99,7 +99,7 @@ What turned out to matter, beyond the list above:
 Still to do:
 
 - [x] `SIGUSR1` screenshots have no Windows equivalent: F9 only there
-      (`src/debug.c` leaves the signal out where it does not exist).
+      (`src/core/debug.c` leaves the signal out where it does not exist).
 - [x] A launcher (2026-11-17): `launcher/win/launcher.c`, a small Win32
       window with the Mac launcher's contents, built by the same gcc and
       linked statically, so it needs no DLL of MSYS2's. Linux still has its

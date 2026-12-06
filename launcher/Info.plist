@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Yellow Hat Across Europe</string>
+    <string>Yellow Hat</string>
     <key>CFBundleDisplayName</key>
-    <string>The Little Girl in the Yellow Hat Across Europe</string>
+    <string>The Little Girl in the Yellow Hat</string>
     <key>CFBundleIdentifier</key>
     <string>local.yellowhat.launcher</string>
     <key>CFBundleExecutable</key>

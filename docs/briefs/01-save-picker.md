@@ -12,12 +12,12 @@ having to remember how they spelled their name.
   `docs/NOTES.md`.
 - A `.sav` starts with the name (NUL-terminated, at most 10 characters); a
   non-zero word at `0xF0` marks a dead file. Slots are `0.sav`-`9.sav`.
-- `src/shims.c` already has `last_player()` (reads the names) and
+- `src/games/euro/euro.c` already has `last_player()` (reads the names) and
   `remember_name_tick()` (types the newest name into the book one verified
   letter at a time, using the guest's own name buffer at `[0x421D9C]`).
 - The right-hand page of the book is empty in the original: free space.
-- The host draws into the output picture after the game (`src/gfx.c`: the
-  pointer is drawn that way). There is no text renderer in `gfx.c` yet;
+- The host draws into the output picture after the game (`src/core/display.c`: the
+  pointer is drawn that way). There is no text renderer in `src/core/display.c` yet;
   SDL2_ttf is already linked (win32hle uses it).
 
 ## Build
@@ -30,7 +30,7 @@ having to remember how they spelled their name.
    way `remember_name_tick` does. The click must not also reach the game.
 3. With one save, behave as today (pre-fill). With none, show nothing.
 4. `remember_name=0` in `madeline.ini` turns the whole thing off.
-5. Add a `saves` verb or similar to `src/debug.c` only if a test needs it.
+5. Add a `saves` verb or similar to `src/core/debug.c` only if a test needs it.
 
 ## Done when
 

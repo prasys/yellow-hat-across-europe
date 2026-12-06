@@ -34,6 +34,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 KIT = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(KIT)
 WINDOWS = os.name == "nt"
 EXE_NAME = "madeline.exe" if WINDOWS else "madeline"
 STAMP = "kit-stamp"
@@ -87,7 +88,7 @@ _CRC = _crc_table()
 
 
 def posix_cksum(path):
-    """The CRC of POSIX `cksum`, which the Makefile and src/main.c use to tie an
+    """The CRC of POSIX `cksum`, which the Makefile and src/runtime/win32/host32.c use to tie an
     engine to one MADEURO.EXE: CRC-32 (0x04C11DB7, unreflected) over the bytes
     and then the length, complemented."""
     crc, size = 0, 0
@@ -103,19 +104,47 @@ def posix_cksum(path):
     return (~crc) & 0xFFFFFFFF, size
 
 
-def find_exe(disc):
-    """DISC/MADEURO.EXE, in whatever case the disc was unpacked with."""
+def load_catalog():
+    """Load game definitions shipped beside this script or in a checkout."""
+    path = os.path.join(KIT, "catalog.json")
+    if not os.path.isfile(path):
+        path = os.path.join(REPO, "games", "catalog.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["games"]
+
+
+def get_game(game_id="european-adventures"):
+    for game in load_catalog():
+        if game["id"] == game_id:
+            return game
+    raise KitError(f"unknown game: {game_id}", 65)
+
+
+def find_exe(disc, exe_rel="MADEURO.EXE"):
+    """Find a nested executable, matching each path component without case."""
     if not os.path.isdir(disc):
         raise KitError(f"no folder at {disc}", 66)
-    for name in os.listdir(disc):
-        if name.upper() == "MADEURO.EXE":
-            return os.path.join(disc, name)
-    raise KitError(f"no MADEURO.EXE in {disc}: is it Madeline: European Adventures?", 66)
+    here = disc
+    for component in exe_rel.replace("\\", "/").split("/"):
+        names = {name.casefold(): name for name in os.listdir(here)}
+        if component.casefold() not in names:
+            raise KitError(f"no {exe_rel} in {disc}", 66)
+        here = os.path.join(here, names[component.casefold()])
+    if not os.path.isfile(here):
+        raise KitError(f"no {exe_rel} in {disc}", 66)
+    return here
+
+
+def engine_exe_name(game):
+    name = game.get("legacy_engine") or game["engine"]
+    if game["id"] == "european-adventures":
+        name = "madeline"
+    return name + (".exe" if WINDOWS else "")
 
 
 def stamp_line(kit, exe):
     crc, size = posix_cksum(exe)
-    return f"{kit['version']} {kit['target']} {crc} {size}"
+    return f"{kit['version']} {kit['target']} {kit.get('_game_id', 'european-adventures')} {crc} {size}"
 
 
 # ---- extract ----------------------------------------------------------------
@@ -171,7 +200,52 @@ def _unpack(iso, kind, into):
             say(f"unpacked {i}/{len(files)}")
 
 
-def extract(image, dest, replace=False):
+def _scan_image(image):
+    """Return catalog IDs present in an ISO without unpacking its contents."""
+    import pycdlib
+    iso = pycdlib.PyCdlib()
+    try:
+        iso.open(image)
+        kind = _iso_names(iso)
+        paths = set()
+        for path, _dirs, files in iso.walk(**{kind: "/"}):
+            for name in files:
+                clean_name = name.split(";", 1)[0].removesuffix(".")
+                paths.add((path.rstrip("/") + "/" + clean_name).replace("\\", "/").casefold())
+        matched = []
+        for game in load_catalog():
+            want = ("/" + game["exe"].replace("\\", "/")).casefold()
+            if any(p.endswith(want) for p in paths):
+                matched.append(game["id"])
+        return matched
+    except KitError:
+        raise
+    except Exception as e:
+        raise KitError(f"{image} is not a disc image this can read ({e})") from e
+    finally:
+        iso.close()
+
+
+def identify(path):
+    if not os.path.exists(path):
+        raise KitError(f"no such path: {path}", 66)
+    if os.path.isdir(path):
+        found = []
+        for game in load_catalog():
+            try:
+                find_exe(path, game["exe"])
+                found.append(game["id"])
+            except KitError as e:
+                if e.code == 66:
+                    continue
+                raise
+        return found
+    with tempfile.TemporaryDirectory() as tmp:
+        image = _iso_from_zip(path, tmp) if zipfile.is_zipfile(path) else path
+        return _scan_image(image)
+
+
+def extract(image, dest, replace=False, game_id="european-adventures"):
     """Unpack IMAGE into DEST: 65 when it is not the game's disc, 1 when it
     cannot be read. Everything is unpacked beside DEST under a name of its
     own, and only swapped in once it is known to be the game."""
@@ -200,10 +274,17 @@ def extract(image, dest, replace=False):
             _unpack(iso, _iso_names(iso), partial)
         finally:
             iso.close()
-        try:
-            find_exe(partial)
-        except KitError:
-            raise KitError("MADEURO.EXE is not on this disc: is it Madeline: European Adventures?", 65) from None
+        detected = identify(partial)
+        if game_id == "auto":
+            if not detected:
+                raise KitError("no supported game executable is on this disc", 65)
+            say(f"detected {detected[0]}")
+        else:
+            game = get_game(game_id)
+            try:
+                find_exe(partial, game["exe"])
+            except KitError:
+                raise KitError(f"{game_id} executable is not on this disc", 65) from None
         open(os.path.join(partial, UNPACKED_MARK), "w").close()
         if os.path.exists(dest):
             os.replace(dest, os.path.join(work, "old"))   # removed with the rest of `work`
@@ -231,6 +312,36 @@ def lift(exe, gen, log):
     _run([sys.executable, "-I", "-B", os.path.abspath(__file__), "_lift", exe, gen], log)
 
 
+def _lift_win16(exe, gen, log, game):
+    kit = load_kit()
+    tools = at(kit.get("pcrecomp", "@/pcrecomp"))
+    shutil.rmtree(gen, ignore_errors=True)
+    os.makedirs(gen)
+    env = dict(os.environ, PCRECOMP_WIN16_IMPORTS=at("@/win16_imports.json"))
+    _run([sys.executable, "-I", "-B", os.path.join(tools, "tools/ne/ne_link.py"),
+          "--work", gen, "--selector-step", "8", "--shims", at("@/win16_shims"), exe], log, env)
+    _run([sys.executable, "-I", "-B", os.path.join(tools, "tools/ne/patch_borland_eh.py"), "--work", gen, exe], log)
+    if game["id"] == "puppet-show":
+        seg = os.path.join(gen, "src", "seg011.c")
+        with open(seg, encoding="utf-8") as f:
+            content = f.read()
+        for fn in ("seg011_0024", "seg011_0114", "seg011_020C"):
+            if f"void {fn}(CPU *cpu)" not in content:
+                raise KitError(f"expected {fn} in Win16 segment 11")
+        os.remove(seg)
+        _run([sys.executable, "-I", "-B", os.path.join(tools, "tools/ne/gen_dispatch.py"),
+              "--src", os.path.join(gen, "src"), "--out", os.path.join(gen, "src/_dispatch.c")], log)
+        try:
+            os.remove(os.path.join(gen, "mem_image.bin"))
+        except FileNotFoundError:
+            pass
+    with open(os.path.join(gen, "win16_entry.c"), "w", encoding="utf-8") as entry:
+        proc = subprocess.run([sys.executable, "-I", "-B", at("@/ne_entry.py"), exe], stdout=entry,
+                              stderr=subprocess.PIPE, check=False, creationflags=NO_WINDOW)
+    if proc.returncode:
+        raise KitError(f"ne_entry.py failed: {proc.stderr.decode(errors='replace')}")
+
+
 def _lift_here(exe, gen):
     """pcrecomp's `python -m tools`, run in this process from the kit's copy."""
     import runpy
@@ -253,21 +364,24 @@ def zig_env(engine):
     return dict(os.environ, ZIG_GLOBAL_CACHE_DIR=cache, ZIG_LOCAL_CACHE_DIR=cache)
 
 
-def compile_and_link(kit, gen, engine, log):
+def compile_and_link(kit, gen, engine, log, game, cfg):
     zig = at(kit["zig"])
     obj = os.path.join(engine, "obj")
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
     env = zig_env(engine)
-    sources = sorted(f for f in os.listdir(gen) if f.endswith(".c"))
-    flags = ["-target", kit["target"], "-O1", "-w", *kit.get("defines", []),
-             *[f"-I{at(i)}" for i in kit.get("include", [])], f"-I{gen}",
-             "-include", os.path.join(gen, "recomp_funcs.h")]
+    win16 = game["runtime"] == "win16-ne"
+    sources = sorted(os.path.relpath(os.path.join(root, f), gen) for root, _, files in os.walk(gen) for f in files if f.endswith(".c"))
+    flags = ["-target", kit["target"], "-O1", "-w", *cfg.get("defines", []),
+             *[f"-I{at(i)}" for i in cfg.get("include", [])], f"-I{gen}"]
+    if not win16:
+        flags += ["-include", os.path.join(gen, "recomp_funcs.h")]
     say(f"compiling {len(sources)} files with zig")
     done = [0]
 
     def one(src):
         out = os.path.join(obj, src[:-2] + ".o")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         _run([zig, "cc", *flags, "-c", os.path.join(gen, src), "-o", out], log, env)
         done[0] += 1
         say(f"compiled {done[0]}/{len(sources)}")
@@ -276,9 +390,9 @@ def compile_and_link(kit, gen, engine, log):
     with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
         objects = list(pool.map(one, sources))
     say("linking")
-    tmp = os.path.join(engine, "new-" + EXE_NAME)
-    _run([zig, "cc", "-target", kit["target"], "-o", tmp, *objects, *[at(a) for a in kit["link"]]], log, env)
-    for f in kit.get("copy", []):  # libraries the engine loads from beside itself
+    tmp = os.path.join(engine, "new-" + engine_exe_name(game))
+    _run([zig, "cc", "-target", kit["target"], "-o", tmp, *objects, *[at(a) for a in cfg["link"]]], log, env)
+    for f in cfg.get("copy", []):
         src = at(f)
         dst = os.path.join(engine, os.path.basename(src.rstrip("/\\")))
         if os.path.isdir(src):
@@ -286,12 +400,14 @@ def compile_and_link(kit, gen, engine, log):
             shutil.copytree(src, dst, symlinks=True)
         else:
             shutil.copy2(src, dst)
-    os.replace(tmp, os.path.join(engine, EXE_NAME))
+    os.replace(tmp, os.path.join(engine, engine_exe_name(game)))
 
 
-def build(disc, engine, gen=None):
+def build(disc, engine, gen=None, game_id="european-adventures"):
     kit = load_kit()
-    exe = find_exe(disc)
+    game = get_game(game_id)
+    exe = find_exe(disc, game["exe"])
+    cfg = kit.get("games", {}).get(game_id, kit)
     engine = os.path.abspath(engine)
     os.makedirs(engine, exist_ok=True)
     stamp = os.path.join(engine, STAMP)
@@ -302,27 +418,32 @@ def build(disc, engine, gen=None):
     with open(os.path.join(engine, "build.log"), "w", encoding="utf-8") as log:
         if own_gen:
             gen = os.path.join(engine, "gen")
-            lift(exe, gen, log)
+            if game["runtime"] == "win16-ne":
+                _lift_win16(exe, gen, log, game)
+            else:
+                lift(exe, gen, log)
         write_lift_id(gen, exe)
-        compile_and_link(kit, gen, engine, log)
+        compile_and_link(kit, gen, engine, log, game, cfg)
     # The lift is the game's code: it is not kept once the engine is made.
     shutil.rmtree(os.path.join(engine, "obj"), ignore_errors=True)
     if own_gen:
         shutil.rmtree(gen, ignore_errors=True)
     with open(stamp, "w") as f:
-        f.write(stamp_line(kit, exe) + "\n")
-    say(f"engine built in {time.monotonic() - t0:.0f} s: {os.path.join(engine, EXE_NAME)}")
+        f.write(stamp_line(dict(kit, _game_id=game_id), exe) + "\n")
+    say(f"engine built in {time.monotonic() - t0:.0f} s: {os.path.join(engine, engine_exe_name(game))}")
 
 
-def check(disc, engine):
+def check(disc, engine, game_id="european-adventures"):
     kit = load_kit()
-    exe = find_exe(disc)
+    game = get_game(game_id)
+    exe = find_exe(disc, game["exe"])
     try:
         with open(os.path.join(engine, STAMP)) as f:
             have = f.readline().strip()
     except OSError:
         raise KitError("no engine built yet", 3) from None
-    if not os.path.isfile(os.path.join(engine, EXE_NAME)) or have != stamp_line(kit, exe):
+    expected = stamp_line(dict(kit, _game_id=game_id), exe)
+    if not os.path.isfile(os.path.join(engine, engine_exe_name(game))) or have != expected:
         raise KitError("the engine was built for another disc or by another version of this app", 3)
     say("engine built for this disc")
 
@@ -337,26 +458,56 @@ EMPTY_LIFT = {   # what `make STUB=1` puts in place of a lift
     "recomp_0000.c": "/* no game: an empty lift */\ntypedef int no_lift;\n",
 }
 
+EMPTY_LIFT_WIN16 = {
+    "src/_dispatch.c": (
+        "#include <stdint.h>\nstruct CPU;\n"
+        "int recomp_dispatch_lookup(struct CPU *cpu, uint16_t seg, uint16_t off) "
+        "{ (void)cpu; (void)seg; (void)off; return 0; }\n"
+    ),
+    "win16_entry.c": (
+        "#include <stdint.h>\n"
+        "typedef struct { uint16_t number, flags; uint32_t file_off, file_len, min_alloc; } madeline_ne_seg_t;\n"
+        "const madeline_ne_seg_t madeline_ne_segs[1] = { { 0, 0, 0, 0, 0 } };\n"
+        "const uint32_t madeline_ne_seg_count = 0u, madeline_ne_guard_base = 0u;\n"
+        "const uint16_t madeline_ne_entry_cs = 0, madeline_ne_entry_ip = 0, madeline_ne_dgroup = 0, madeline_ne_entry_sp = 0;\n"
+        "const uint16_t madeline_ne_heap_size = 0, madeline_ne_stack_size = 0;\n"
+    ),
+}
 
-def selftest(engine):
+
+def selftest(engine, game_id=None):
     """Everything `build` does but the lift, from an empty one, for a made-up
     MADEURO.EXE; then the engine must start and accept that file (0), refuse
     another (3) and a folder without one (66). Proves the compiler, the host
     and the libraries on this machine without the game."""
     kit = load_kit()
+    ids = [game_id] if game_id and game_id != "all" else list(kit.get("games", {})) or ["european-adventures"]
+    for gid in ids:
+      game = get_game(gid)
+      target_engine = os.path.join(engine, gid) if game_id in (None, "all") and kit.get("games") else engine
+      selftest_game(target_engine, game, kit)
+    say("selftest: ok")
+
+
+def selftest_game(engine, game, kit):
     with tempfile.TemporaryDirectory() as tmp:
         disc, other, empty, gen = (os.path.join(tmp, d) for d in ("disc", "other", "empty", "gen"))
         for d in (disc, other, empty, gen):
             os.makedirs(d)
         for d, content in ((disc, b"MZ selftest"), (other, b"MZ another")):
-            with open(os.path.join(d, "MADEURO.EXE"), "wb") as f:
+            path = os.path.join(d, *game["exe"].split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
                 f.write(content)
-        for name, text in EMPTY_LIFT.items():
-            with open(os.path.join(gen, name), "w") as f:
+        template = EMPTY_LIFT_WIN16 if game["runtime"] == "win16-ne" else EMPTY_LIFT
+        for name, text in template.items():
+            path = os.path.join(gen, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
                 f.write(text)
-        build(disc, engine, gen=gen)
-        check(disc, engine)
-        exe = os.path.join(os.path.abspath(engine), EXE_NAME)
+        build(disc, engine, gen=gen, game_id=game["id"])
+        check(disc, engine, game_id=game["id"])
+        exe = os.path.join(os.path.abspath(engine), engine_exe_name(game))
         env = dict(os.environ, MADELINE_SAVE_DIR=os.path.join(tmp, "save"), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
         if kit.get("libpath"):  # where the engine's libraries are, when not beside it (the AppImage)
             env["LD_LIBRARY_PATH"] = at(kit["libpath"])
@@ -365,7 +516,6 @@ def selftest(engine):
             if got.returncode != want:
                 raise KitError(f"selftest: `madeline --check` on {os.path.basename(folder)} gave {got.returncode},"
                                f" expected {want}\n{got.stderr.decode(errors='replace')}")
-    say("selftest: ok")
 
 
 # ---- command line -----------------------------------------------------------
@@ -382,27 +532,42 @@ def main(argv):
     p = argparse.ArgumentParser(prog="madeline_kit", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("extract", help="unpack a disc image (.iso, or a .zip holding one)")
+    s.add_argument("--game", default="european-adventures")
     s.add_argument("--replace", action="store_true", help="DEST is the caller's own: replace what is there")
     s.add_argument("image")
     s.add_argument("dest")
+    s = sub.add_parser("identify", help="identify supported games in a folder or disc image")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("path")
     s = sub.add_parser("build", help="lift DISC/MADEURO.EXE and build the engine into ENGINE")
+    s.add_argument("--game", default="european-adventures")
     s.add_argument("disc")
     s.add_argument("engine")
     s = sub.add_parser("check", help="exit 0 if ENGINE was built for DISC by this kit, else 3")
+    s.add_argument("--game", default="european-adventures")
     s.add_argument("disc")
     s.add_argument("engine")
     s = sub.add_parser("selftest", help="build from an empty lift into ENGINE and start it")
+    s.add_argument("--game", choices=["all", *[g["id"] for g in load_catalog()]], default=None)
     s.add_argument("engine")
     a = p.parse_args(argv)
     try:
         if a.cmd == "extract":
-            extract(a.image, a.dest, a.replace)
+            extract(a.image, a.dest, a.replace, a.game)
+        elif a.cmd == "identify":
+            games = identify(a.path)
+            if a.json:
+                print(json.dumps({"games": games}))
+            else:
+                print("\n".join(games))
+            if not games:
+                return 65
         elif a.cmd == "build":
-            build(a.disc, a.engine)
+            build(a.disc, a.engine, game_id=a.game)
         elif a.cmd == "check":
-            check(a.disc, a.engine)
+            check(a.disc, a.engine, a.game)
         else:
-            selftest(a.engine)
+            selftest(a.engine, a.game)
     except KitError as e:
         print(f"madeline_kit: {e}", file=sys.stderr, flush=True)
         return e.code

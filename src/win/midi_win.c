@@ -1,14 +1,14 @@
 /*
  * midi_win.c - the game's MIDI music on Windows, played by Windows itself:
  * MCI's "sequencer" device and the built-in General MIDI synthesizer, the
- * very thing the game asked for in 1996. See ../midi.c for the interface.
+ * very thing the game asked for in 1996. See ../core/midi.c for the interface.
  *
- * The game's own mciSendCommandA is answered by audio.c inside the lifted
+ * The game's own mciSendCommandA is answered by src/runtime/win32/winmm32_shim.c inside the lifted
  * machine; this is the host calling the real MCI, by its string interface,
  * which is why it lives here with <windows.h> and apart from win32hle.
  *
  * MCI ties a device to the thread that opened it. Every call here comes from
- * the game's main thread (audio.c's MCI shim and the idle tick).
+ * the game's main thread (the MCI shim and the idle tick).
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

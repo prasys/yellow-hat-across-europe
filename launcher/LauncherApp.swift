@@ -1,14 +1,12 @@
-// LauncherApp.swift - the window: choose the disc, set how the game looks and
-// starts, see the saved games, press Play.
+// LauncherApp.swift - the Master Launcher: a library of the games this app
+// knows, and, for the one chosen, its disc, saved games and settings.
 //
-// All drawing here is the launcher's own (a yellow hat made of two shapes);
-// nothing is taken from the game.
+// All drawing here is the launcher's own (a yellow hat made of a few shapes);
+// nothing is taken from any game.
 
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
-
-let projectTitle = "The Little Girl in the Yellow Hat Across Europe"
 
 @main
 struct LauncherApp: App {
@@ -16,11 +14,11 @@ struct LauncherApp: App {
     @StateObject private var model = LauncherModel()
 
     var body: some Scene {
-        WindowGroup(projectTitle) {
+        WindowGroup("The Little Girl in the Yellow Hat") {
             LauncherView()
                 .environmentObject(model)
-                .frame(width: 880)
-                .fixedSize(horizontal: true, vertical: true)
+                .frame(width: 1040, height: 720)
+                .fixedSize()
         }
         .windowResizability(.contentSize)
         .commands { CommandGroup(replacing: .newItem) {} }
@@ -37,13 +35,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let file = args[i + 1]
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                if let view = NSApp.windows.first?.contentView,
-                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-                    view.cacheDisplay(in: view.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+            // Long enough for the engine check (a short child process) to finish.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    if let view = NSApp.windows.first?.contentView,
+                       let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+                    }
+                    NSApp.terminate(nil)
                 }
-                NSApp.terminate(nil)
             }
         }
     }
@@ -93,73 +96,142 @@ struct LauncherView: View {
     @EnvironmentObject var model: LauncherModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            // Two columns, so the whole window fits on a laptop screen: what is
-            // played (the disc, the saves) on the left, how it plays on the right.
-            HStack(alignment: .top, spacing: 0) {
-                Form {
-                    discSection
-                    savesSection
-                }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .frame(width: 440)
-                Form {
-                    Section("Starting up") {
-                        Toggle("Skip the opening movies", isOn: $model.skipIntro)
-                        Toggle("Fill in my name on the sign-in book", isOn: $model.rememberName)
-                        Toggle("Start in full screen", isOn: $model.fullscreen)
-                        Toggle("Play with a game controller", isOn: $model.gamepad)
-                        Toggle("Use the game's own mouse pointers", isOn: $model.gamePointers)
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            VStack(spacing: 0) {
+                header
+                HStack(alignment: .top, spacing: 0) {
+                    Form {
+                        discSection
+                        savesSection
                     }
-                    Section {
-                        Toggle("Smooth the painting", isOn: $model.smooth)
-                        Toggle("Redraw edges at twice the size (xBR)", isOn: $model.xbr)
-                        Picker("Scaling", selection: $model.scaling) {
-                            ForEach(Scaling.allCases) { Text($0.label).tag($0) }
-                        }
-                        Picker("Beside the picture", selection: $model.blurBars) {
-                            Text("Soft blur").tag(true)
-                            Text("Black").tag(false)
-                        }
-                    } header: {
-                        Text("Picture")
-                    } footer: {
-                        Text("Smoothing melts the 256-colour speckle into washes of paint; xBR takes the stair-steps out of slanted lines.")
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    .formStyle(.grouped)
+                    .scrollDisabled(true)
+                    .frame(width: 408)
+                    Form {
+                        startupSection
+                        pictureSection
                     }
+                    .formStyle(.grouped)
+                    .scrollDisabled(true)
+                    .frame(maxWidth: .infinity)
                 }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .frame(width: 440)
+                footer
             }
-            footer
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
+    // MARK: library
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Library")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.groups, id: \.self) { group in
+                        Text(group.uppercased())
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 6)
+                        ForEach(model.games(in: group)) { game in
+                            gameRow(game)
+                                .padding(.horizontal, 8)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider()
+            Button {
+                addDisc()
+            } label: {
+                Label("Add Disc…", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
+            .disabled(model.busy || model.building || model.playing)
+            .padding(8)
+        }
+        .frame(width: 230)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private func gameRow(_ game: Game) -> some View {
+        let selected = game.id == model.selectedID
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(game.shortName)
+                    .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(String(game.year))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 2)
+            badge(model.badge(for: game))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(selected ? Color.accentColor.opacity(0.18) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+        .onTapGesture { model.select(game.id) }
+    }
+
+    private func badge(_ badge: GameBadge) -> some View {
+        let (text, colour): (String, Color) = {
+            switch badge {
+            case .ready: return ("Ready", .green)
+            case .build: return ("Build", .orange)
+            case .addDisc: return ("Add disc", .secondary)
+            case .checking: return ("Checking", .secondary)
+            }
+        }()
+        return Text(text)
+            .font(.system(size: 9, weight: .semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(colour)
+            .background(colour.opacity(0.14))
+            .clipShape(Capsule())
+    }
+
+    // MARK: header
+
     private var header: some View {
         HStack(alignment: .center, spacing: 16) {
             HatMark()
-                .frame(width: 84, height: 70)
-            VStack(alignment: .leading, spacing: 4) {
+                .frame(width: 72, height: 60)
+            VStack(alignment: .leading, spacing: 3) {
                 Text("The Little Girl in the Yellow Hat")
                     .font(.system(size: 23, weight: .bold, design: .serif))
                     .foregroundStyle(Color.ink)
-                Text("Across Europe")
-                    .font(.system(size: 17, weight: .semibold, design: .serif))
-                    .italic()
+                Text(model.game.title)
+                    .font(.system(size: 15, weight: .semibold, design: .serif))
                     .foregroundStyle(Color.coatBlue)
-                Text("A 1996 adventure, running natively. Bring your own disc.")
-                    .font(.callout)
+                Text("\(String(model.game.year)) · running natively, from your own disc")
+                    .font(.caption)
                     .foregroundStyle(Color.ink.opacity(0.7))
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 18)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
         // The same sunny paper in light and dark mode, so the ink on it always reads.
         .background(
@@ -168,6 +240,8 @@ struct LauncherView: View {
         )
         .overlay(alignment: .bottom) { Divider() }
     }
+
+    // MARK: the chosen game
 
     private var discSection: some View {
         Section("Game disc") {
@@ -198,7 +272,7 @@ struct LauncherView: View {
         }
     }
 
-    /// The engine is the game's own code, recompiled from the disc's MADEURO.EXE.
+    /// The engine is the game's own code, recompiled from the disc.
     private var engineRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             if model.building {
@@ -213,13 +287,14 @@ struct LauncherView: View {
                 Text(model.building ? "Recompiling the game from your disc…"
                      : model.engineMatches == true ? "Engine built for this disc"
                      : model.engineMatches == false ? "This disc needs its engine built" : "Checking the engine…")
-                Text("The game's program is translated to native code from your disc, on this Mac. It takes about 15 seconds.")
+                Text(Paths.kit != nil ? "The game's program is translated to native code on this computer, once."
+                                      : "The game's program is translated to native code from your disc, on this Mac. It takes about 15 seconds.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if model.engineMatches == false && !model.building {
-                Button("Build") { model.buildEngine() }
+                Button("Build") { model.buildEngine(model.game) }
                     .disabled(!model.canBuild)
             }
         }
@@ -228,7 +303,9 @@ struct LauncherView: View {
     private var savesSection: some View {
         Section {
             if model.saves.isEmpty {
-                Text("None yet. In the game, MENU then QUIT saves.")
+                Text(model.game.saveFormat == "mate_sav5"
+                     ? "None yet. The Puppet Show saves a slot when you exit from the theatre."
+                     : "None yet. In the game, MENU then QUIT saves.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.saves) { save in
@@ -245,16 +322,54 @@ struct LauncherView: View {
             HStack {
                 Text("Saved games")
                 Spacer()
-                Button("Show in Finder") { NSWorkspace.shared.open(Paths.saves) }
+                Button("Show in Finder") { model.showSaves() }
                     .buttonStyle(.link)
                     .font(.caption)
             }
         } footer: {
-            Text("Each name signed into the book has its own game. Sign in with the same name and choose \u{201C}old game\u{201D} to carry on.")
+            Text(model.game.saveFormat == "mate_sav5"
+                 ? "Five slots in MATE/MAD320. An untouched slot is still the blank one the installer copied from the disc, and is not listed here."
+                 : "Each name signed into the book has its own game. Sign in with the same name and choose \u{201C}old game\u{201D} to carry on.")
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    private var startupSection: some View {
+        Section("Starting up") {
+            if model.game.has("skip_intro") {
+                Toggle("Skip the opening movies", isOn: $model.skipIntro)
+            }
+            if model.game.has("remember_name") {
+                Toggle("Fill in my name on the sign-in book", isOn: $model.rememberName)
+            }
+            Toggle("Start in full screen", isOn: $model.fullscreen)
+            Toggle("Play with a game controller", isOn: $model.gamepad)
+            Toggle("Use the game's own mouse pointers", isOn: $model.gamePointers)
+        }
+    }
+
+    private var pictureSection: some View {
+        Section {
+            Toggle("Smooth the painting", isOn: $model.smooth)
+            Toggle("Redraw edges at twice the size (xBR)", isOn: $model.xbr)
+            Picker("Scaling", selection: $model.scaling) {
+                ForEach(Scaling.allCases) { Text($0.label).tag($0) }
+            }
+            Picker("Beside the picture", selection: $model.blurBars) {
+                Text("Soft blur").tag(true)
+                Text("Black").tag(false)
+            }
+        } header: {
+            Text("Picture")
+        } footer: {
+            Text("Smoothing melts the 256-colour speckle into washes of paint; xBR takes the stair-steps out of slanted lines. These settings are shared by every game.")
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: footer and choosers
 
     private var footer: some View {
         HStack(spacing: 12) {
@@ -281,8 +396,23 @@ struct LauncherView: View {
             .disabled(!model.canPlay)
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .overlay(alignment: .top) { Divider() }
+    }
+
+    private func addDisc() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [UTType(filenameExtension: "iso") ?? .data, .zip]
+        panel.prompt = "Add"
+        panel.message = "Choose a disc image (.iso or .zip) or a folder with a disc's files. The launcher works out which game it is."
+        if panel.runModal() == .OK, let url = panel.url {
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            if isDir.boolValue { model.useFolder(url) } else { model.useImage(url) }
+        }
     }
 
     private func chooseFolder() {
@@ -290,16 +420,16 @@ struct LauncherView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Use This Folder"
-        panel.message = "Choose the folder that holds the disc's files (it contains MADEURO.EXE)."
+        panel.message = "Choose the folder that holds the disc's files (it contains \(model.game.exe))."
         if panel.runModal() == .OK, let url = panel.url { model.useFolder(url) }
     }
 
     private func chooseImage() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "iso") ?? .data, .diskImage] + (Paths.kit != nil ? [UTType.zip] : [])
+        panel.allowedContentTypes = [UTType(filenameExtension: "iso") ?? .data, .zip]
         panel.prompt = "Unpack"
-        panel.message = "Choose your own disc image of the game. It is unpacked into the app's folder; the image is not changed."
+        panel.message = "Choose your own disc image of \(model.game.title). It is unpacked into the app's folder; the image is not changed."
         if panel.runModal() == .OK, let url = panel.url { model.useImage(url) }
     }
 }
